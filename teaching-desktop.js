@@ -125,12 +125,17 @@
   // 是云端调用次数暴涨的直接原因。编辑后的即时同步仍由 schedule() 负责（500ms）。
   const POLL_DIRTY_MS = 15000;
   const POLL_IDLE_MS = 300000;
-  async function flush() {
-    if (!client || document.hidden) return;
+  // force：本次是「刚编辑完」的推送，不再受可见性限制。
+  // 反例：老师排完课立刻切到微信开发者工具看小程序，标签页进入 hidden，
+  // 旧逻辑会直接 return，改动要等切回浏览器或下一次轮询才上传，
+  // 小程序端就会看到「课表没更新」。后台标签页仍可发 fetch，推送照常完成。
+  // 定时轮询（pollTick）与冲突重试仍按 document.hidden 跳过，不增加空闲调用。
+  async function flush(force) {
+    if (!client || (document.hidden && !force)) return;
     const ok = await client.sync();
     if (ok && client.dirty()) schedule();
   }
-  function schedule() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 500); }
+  function schedule() { clearTimeout(flushTimer); flushTimer = setTimeout(() => flush(true), 500); }
   function pollTick() {
     // 每次 tick 都 pull，保留「教师端改动电脑端可见」的双向同步；
     // 只是把空闲间隔从 15 秒拉长到 5 分钟。用户切回页面时由 visibilitychange 立即同步。
