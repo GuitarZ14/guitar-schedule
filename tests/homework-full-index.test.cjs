@@ -75,7 +75,7 @@ test('page now scans all assignments and PWA assets have a fresh version',()=>{
  const activeTheme=index.match(/href="(\.\/theme-warm\.css\?v=[^"]+)"/)?.[1];
  assert(activeTheme, 'the active theme must have a versioned URL');
  assert(cache.includes("'"+activeTheme+"'"), 'the active versioned theme must be precached');
- assert.match(cache,/const CACHE = 'guitar-wb-v\d+-warm-theme-v\d+';/);
+ assert.match(cache,/const CACHE = 'guitar-wb-v\d+-studio-theme-v\d+';/);
 });
 test('swiss stage 2: week grid rows, student table scroll, modal single column',()=>{
  const theme=fs.readFileSync(path.join(__dirname,'../theme-warm.css'),'utf8');
@@ -118,29 +118,31 @@ test('swiss stage 2: week grid rows, student table scroll, modal single column',
  assert(theme.includes('#courseModal #fCourseType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'));
 });
 
-test('warm cream theme: warm tokens, rounded corners, terracotta primary, status colors',()=>{
+test('studio slate: neutral surfaces, pine accent and distinct state colors',()=>{
  const theme=fs.readFileSync(path.join(__dirname,'../theme-warm.css'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const ws=fs.readFileSync(path.join(__dirname,'../workspace.css'),'utf8');
  const cache=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
- // 令牌：奶油底 + 陶土橙主色 + 圆角 + 暖色阴影
- assert(theme.includes('--paper:#FBF5EA'));
- assert(theme.includes('--primary:#B85420'));
- assert(theme.includes('--text:#3B2A1E'));
- assert(theme.includes('--line:#EADCC4'));
+ // 令牌：中性灰白 + 松柏青 + 圆角与轻影
+ assert(theme.includes('--paper:#F5F7F6'));
+ assert(theme.includes('--primary:#315F57'));
+ assert(theme.includes('--text:#202E2C'));
+ assert(!/#(?:FFD978|FFF3D1|FBF5EA)\b/i.test(theme));
+ assert(theme.includes('.today-focus{background:var(--surface);}'));
+ assert(theme.includes('--line:#DDE5E2'));
  assert(theme.includes('--r-sm:8px; --r-md:12px; --r-lg:18px'));
- assert(theme.includes('--sh-1:0 1px 2px rgba(122,82,40,.06)'));
+ assert(theme.includes('--sh-1:0 1px 2px rgba(32,58,52,.06)'));
  // 黑白主题的纯黑/纯白硬编码不得残留在规则里（只允许用令牌）
  assert(!/(^|[;{\s])(background|color|border[a-z-]*):[^;{}]*#(000|fff)\b/i.test(theme.replace(/\/\*[\s\S]*?\*\//g,'')));
- // 侧栏与按钮：当前页陶土橙浅底，主按钮陶土橙
+ // 侧栏与按钮：当前页淡青，主按钮松柏青
  assert(theme.includes('.sidebar .nav-item.active{'));
  assert(theme.includes('button.primary{background:var(--primary);color:var(--on-accent);border-color:var(--primary);}'));
  // 今日卡：移动端纵向时间轴（≤700px 换成单列，靠竖线串联）
  assert(theme.includes('.tf-node::before{'));
  assert(theme.includes('grid-template-columns:40px 12px minmax(0,1fr) auto;'));
  // 主题层必须被页面与 Service Worker 引用，否则线上不生效、离线不缓存
- assert(index.includes('./theme-warm.css?v=20261204-warm-v1'));
- assert(cache.includes('./theme-warm.css?v=20261204-warm-v1'));
+ assert(index.includes('./theme-warm.css?v=20261204-studio-v1'));
+ assert(cache.includes('./theme-warm.css?v=20261204-studio-v1'));
  assert(index.includes('./geist-fonts.css?v=20261122-dedup-cancelled-v1'));
  // 旧暖木色不得残留在具体规则里（:root 里的旧令牌由主题层覆盖，保留仅为可回滚）
  const wsRules=ws.replace(/:root\{[^}]*\}/g,'');
@@ -150,5 +152,5 @@ test('warm cream theme: warm tokens, rounded corners, terracotta primary, status
  assert(!wsRules.includes('#FBF8F2'));
  assert(!wsRules.includes('#F7F5F0'));
  // 浏览器状态栏底色跟随主题
- assert(index.includes('theme-color" content="#FBF5EA'));
+ assert(index.includes('theme-color" content="#F5F7F6'));
 });
