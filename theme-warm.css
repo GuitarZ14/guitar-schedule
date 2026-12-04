@@ -1425,3 +1425,32 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 .ccard:not(.done):not(.absent):not(.cancelled):not(.k-trial):hover{border-color:var(--scheduled);box-shadow:var(--sh-1);}
 .daycol.today{background:var(--marker-soft);}
 .daycol.today .dh{box-shadow:inset 0 2px 0 var(--primary);}
+
+/* Each option owns its rounded edge; its container is layout only. */
+#viewToggle{
+  background:transparent;border:0;border-radius:0;
+  box-shadow:none;padding:0;gap:6px;overflow:visible;
+}
+#viewToggle button,#viewToggle button:last-child{
+  border:1px solid var(--line-strong);border-radius:var(--r-sm);
+}
+#viewToggle button.active{border-color:var(--primary);}
+#viewToggle button:focus-visible{
+  outline:2px solid var(--primary);outline-offset:2px;
+}
+#courseModal .cw-status-control .status-radios{
+  background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;
+}
+#courseModal .cw-status-control .status-radios label{
+  border:1px solid var(--line-strong);border-radius:var(--r-sm);box-shadow:none;
+}
+#courseModal .cw-status-control .status-radios label:hover{
+  border-color:var(--primary);
+}
+#courseModal .cw-status-control .status-radios label:has(input:checked){
+  border-color:var(--primary);background:var(--primary-soft);color:var(--primary-d);
+}
+#courseModal .cw-status-control .status-radios label:focus-within{outline:none;}
+#courseModal .cw-status-control .status-radios label:has(input:focus-visible){
+  box-shadow:inset 0 0 0 2px var(--primary);
+}

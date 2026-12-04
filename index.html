@@ -245,28 +245,6 @@
   .badge.cancelled{background:var(--gray-soft); color:var(--gray);}
   .badge.planned{background:var(--primary-soft); color:var(--primary);}
 
-  /* ===== 日视图（时间轴） ===== */
-  .dayview{display:flex; flex-direction:column; gap:14px;}
-  .day-head{display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-radius:var(--r-lg); background:var(--glass); border:1px solid var(--glass-border); box-shadow:var(--sh-1);}
-  .day-head h3{margin:0; font-size:22px; font-family:var(--font-display); color:var(--text);}
-  .day-head .sub{font-size:13px; color:var(--muted); margin-top:2px;}
-  .day-head .count{font-size:13px; color:var(--primary-d); font-weight:600; background:rgba(255,255,255,0.6); padding:6px 12px; border-radius:var(--r-pill);}
-  .timeline{position:relative; padding-left:24px;}
-  .timeline::before{content:''; position:absolute; left:8px; top:8px; bottom:8px; width:2px; background:var(--primary); border-radius:0;}
-  .tl-item{position:relative; margin-bottom:14px;}
-  .tl-item::before{content:''; position:absolute; left:-21px; top:20px; width:13px; height:13px; border-radius:50%; background:var(--c,var(--primary)); border:3px solid #fff; box-shadow:var(--sh-1);}
-  .tl-card{
-    --c:var(--primary);
-    background:var(--glass); border:1px solid var(--glass-border); border-left:4px solid var(--c);
-    border-radius:var(--r-md); padding:14px 16px; backdrop-filter:blur(12px); transition:var(--t); box-shadow:var(--sh-1); cursor:pointer;
-  }
-  .tl-card:hover{transform:translateX(4px); box-shadow:var(--sh-2); background:var(--glass-strong);}
-  .tl-card .tl-top{display:flex; align-items:baseline; gap:10px;}
-  .tl-card .tl-time{font-size:18px; font-weight:700; font-family:var(--font-display); color:var(--text);}
-  .tl-card .tl-name{font-size:16px; font-weight:600; color:var(--text);}
-  .tl-card .tl-meta{font-size:13px; color:var(--muted); margin-top:6px; display:flex; flex-wrap:wrap; gap:6px 14px;}
-  .tl-card .tl-dot{width:9px;height:9px;border-radius:50%; background:var(--c); display:inline-block; margin-right:6px;}
-
   /* ===== 列表 / 折叠 / 学员卡 ===== */
   .card-list{display:flex; flex-direction:column; gap:12px;}
   .collapse{border:1px solid var(--glass-border); border-radius:var(--r-md); overflow:hidden; background:var(--glass); backdrop-filter:blur(12px); box-shadow:var(--sh-1);}
@@ -596,7 +574,7 @@
 <link rel="stylesheet" href="./workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
-<link rel="stylesheet" href="./theme-warm.css?v=20261204-studio-v1">
+<link rel="stylesheet" href="./theme-warm.css?v=20261204-studio-v2">
 </head>
 <body>
 <div id="toast"></div>
@@ -665,7 +643,6 @@
           <div class="view-toggle" id="viewToggle">
             <button data-mode="week" class="active" aria-pressed="true">周视图</button>
             <button data-mode="month" aria-pressed="false">月视图</button>
-            <button data-mode="day" aria-pressed="false">日视图</button>
           </div>
           <div class="datenav" id="dateNav">
             <button id="navPrev" aria-label="上一页">‹</button>
@@ -1200,10 +1177,9 @@ const SEED_COURSES = [
 
 let students=[], courses=[];
 let currentTab='week';
-let viewMode='week';       // 'week' | 'month' | 'day' —— 课表视图切换
+let viewMode='week';       // 'week' | 'month' —— 课表视图切换
 let weekStart='';
 let monthCursor='';        // 月视图当前月份 YYYY-MM
-let dayCursor='';          // 日视图当前日期
 let currentMonth='';
 let filterStudent='';      // 顶部筛选：''=全部
 let salaryMonth='';        // 工资页当前选中的月份 YYYY-MM，空则默认本月
@@ -1478,43 +1454,6 @@ function renderMonth(){
   v.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openCourseModal(el.dataset.edit));
   v.querySelectorAll('[data-addday]').forEach(b=>b.onclick=()=>{ lastClickedDate=b.dataset.addday; openCourseModal(null); });
 }
-// 日视图：时间轴，节点圆点=学员色
-function renderDay(){
-  const ds=dayCursor;
-  const d=parseYMD(ds);
-  const today=todayStr();
-  const isToday=ds===today;
-  const rangeEl=document.getElementById('navRange');
-  if(rangeEl) rangeEl.textContent=(d.getMonth()+1)+'月'+d.getDate()+'日';
-  const list=courses.filter(c=>c.date===ds && c.status!=='cancelled' && (!filterStudent||c.studentId===filterStudent)).sort((a,b)=>a.start.localeCompare(b.start));
-  const wd='周'+WEEKDAYS[(d.getDay()+6)%7];
-  let html='<div class="dayview">';
-  html+='<div class="day-head"><div><h3>'+(d.getMonth()+1)+'月'+d.getDate()+'日 <span style="font-size:15px;color:var(--muted);font-weight:500">'+wd+(isToday?' · 今天':'')+'</span></h3>'
-    +'<div class="sub">'+(filterStudent?esc(studentName(filterStudent))+' · ':'')+list.length+' 节课</div></div>'
-    +'<span class="count">'+(list.length?list.length+' 节':'休息')+'</span></div>';
-  if(!list.length){
-    html+='<div class="empty">这一天没有课程安排。</div>';
-  }else{
-    html+='<div class="timeline">';
-    list.forEach(c=>{
-      const color=courseColor(c);
-      const statTxt = c.status==='planned'?'':STATUS_TXT[c.status];
-      html+='<div class="tl-item"><div class="tl-card" style="--c:'+color+'" data-edit="'+c.id+'">'
-        +'<div class="tl-top"><span class="tl-time">'+esc(c.start+'~'+c.end)+'</span>'
-        +'<span class="tl-name"><span class="tl-dot"></span>'+esc(courseWho(c))+trialBadge(c)+'</span>'
-        +(statTxt?'<span class="badge '+c.status+'" style="margin-left:auto">'+statTxt+'</span>':'')+'</div>'
-        +'<div class="tl-meta">'
-        +(courseContent(c)?'<span class="course-lesson-text">上课重点：'+esc(courseContent(c))+'</span>':'')
-        +(c.note?'<span>备注：'+esc(c.note)+'</span>':'')
-        +'</div></div></div>';
-    });
-    html+='</div>';
-  }
-  html+='</div>';
-  const v=document.getElementById('view-week'); v.innerHTML=html;
-  v.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openCourseModal(el.dataset.edit));
-}
-
 /* ===== student management view ===== */
 /* 排序表头的小箭头（内联 SVG，非活动态半透明） */
 function sortArrow(key){
@@ -3380,14 +3319,12 @@ function renderWorkspaceSummary(){
   document.getElementById('pendingBar').hidden=currentTab!=='week';
   if(currentTab!=='week') return;
   let start, end, label;
-  if(viewMode==='week'){
-    start=weekStart; end=ymd(addDays(parseYMD(start),6));
-    label=weekStart===mondayOf(todayStr())?'本周课程':'所选周课程';
-  }else if(viewMode==='month'){
+  if(viewMode==='month'){
     const p=monthCursor.split('-').map(Number), first=new Date(p[0],p[1]-1,1), last=new Date(p[0],p[1],0);
     start=ymd(first); end=ymd(last); label=monthCursor===ymStr(new Date())?'本月课程':'所选月课程';
   }else{
-    start=dayCursor; end=start; label='当日课程';
+    start=weekStart; end=ymd(addDays(parseYMD(start),6));
+    label=weekStart===mondayOf(todayStr())?'本周课程':'所选周课程';
   }
   const list=courses.filter(c=>c.date>=start && c.date<=end && c.status!=='cancelled' && (!filterStudent||c.studentId===filterStudent) && !isNonCountingCourse(c));
   const completed=list.filter(c=>c.status==='done').length;
@@ -3397,11 +3334,12 @@ function renderWorkspaceSummary(){
     +'<div class="summary-metric"><span title="不含请假和取消课程">排课时长</span><b>'+Number((minutes/60).toFixed(1))+'<small>小时</small></b></div>';
 }
 function render(){
+  if(viewMode!=='month') viewMode='week';
   switchTab();
   renderWorkspaceSummary();
   populateFilter();
   renderToday(); renderPendingBar(); renderHint();
-  if(currentTab==='week'){ if(viewMode==='day') renderDay(); else if(viewMode==='month') renderMonth(); else renderWeek(); }
+  if(currentTab==='week'){ if(viewMode==='month') renderMonth(); else renderWeek(); }
   else if(currentTab==='edit') renderEdit();
   else if(currentTab==='homework') window.TeachingHomeworkPage.render(document.getElementById('view-homework'),courses,students);
   else if(currentTab==='salary') renderSalary();
@@ -3415,7 +3353,6 @@ function init(){
   load();
   weekStart=mondayOf(todayStr());
   monthCursor=ymStr(new Date());
-  dayCursor=todayStr();
   currentMonth=ymStr(new Date());
   // 侧栏导航 + 移动端底栏（共用 data-tab）
   document.querySelectorAll('[data-tab]').forEach(b=>{
@@ -3423,27 +3360,25 @@ function init(){
       b.onclick=()=>{ currentTab=b.dataset.tab; closeSidebar(); render(); };
     }
   });
-  // 周 / 月 / 日 视图切换
+  // 周 / 月 视图切换
   document.querySelectorAll('#viewToggle button').forEach(b=>b.onclick=()=>{
-    viewMode=b.dataset.mode; if(!dayCursor) dayCursor=todayStr(); if(!monthCursor) monthCursor=ymStr(new Date());
+    viewMode=b.dataset.mode==='month'?'month':'week'; if(!monthCursor) monthCursor=ymStr(new Date());
     document.querySelectorAll('#viewToggle button').forEach(x=>x.classList.toggle('active',x===b));
     document.querySelectorAll('#viewToggle button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     render();
   });
-  // 日期导航（周视图翻周 / 月视图翻月 / 日视图翻天）
+  // 日期导航（周视图翻周 / 月视图翻月）
   document.getElementById('navPrev').onclick=()=>{
     if(viewMode==='week') weekStart=ymd(addDays(parseYMD(weekStart),-7));
     else if(viewMode==='month'){ const p=monthCursor.split('-').map(Number); monthCursor=ymStr(new Date(p[0],p[1]-2,1)); }
-    else dayCursor=ymd(addDays(parseYMD(dayCursor),-1));
     render();
   };
   document.getElementById('navNext').onclick=()=>{
     if(viewMode==='week') weekStart=ymd(addDays(parseYMD(weekStart),7));
     else if(viewMode==='month'){ const p=monthCursor.split('-').map(Number); monthCursor=ymStr(new Date(p[0],p[1],1)); }
-    else dayCursor=ymd(addDays(parseYMD(dayCursor),1));
     render();
   };
-  document.getElementById('navToday').onclick=()=>{ weekStart=mondayOf(todayStr()); monthCursor=ymStr(new Date()); dayCursor=todayStr(); render(); };
+  document.getElementById('navToday').onclick=()=>{ weekStart=mondayOf(todayStr()); monthCursor=ymStr(new Date()); render(); };
   // 顶部筛选（按学员）
   document.getElementById('filterStudent').onchange=e=>{ filterStudent=e.target.value; render(); };
   // 顶部新增课程

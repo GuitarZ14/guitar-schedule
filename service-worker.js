@@ -3,7 +3,7 @@
  *       JSONBin 备份接口始终走网络（不缓存，避免脏数据）。
  * 更新：改 CACHE 版本号即可让旧缓存失效。
  */
-const CACHE = 'guitar-wb-v101-studio-theme-v1';
+const CACHE = 'guitar-wb-v102-studio-theme-v2';
 
 // 应用外壳（缓存这些即可离线运行；任意文件缺失也不阻断安装）
 const SHELL = [
@@ -34,7 +34,7 @@ const SHELL = [
   './teaching-homework.js?v=20261115-parity-v1',
   './workspace.css?v=20261122-dedup-cancelled-v1',
   './geist-fonts.css?v=20261122-dedup-cancelled-v1',
-  './theme-warm.css?v=20261204-studio-v1',
+  './theme-warm.css?v=20261204-studio-v2',
   './theme-swiss.js?v=20261122-dedup-cancelled-v1',
   './manifest.webmanifest',
   './icon.svg',

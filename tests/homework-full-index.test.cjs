@@ -141,8 +141,8 @@ test('studio slate: neutral surfaces, pine accent and distinct state colors',()=
  assert(theme.includes('.tf-node::before{'));
  assert(theme.includes('grid-template-columns:40px 12px minmax(0,1fr) auto;'));
  // 主题层必须被页面与 Service Worker 引用，否则线上不生效、离线不缓存
- assert(index.includes('./theme-warm.css?v=20261204-studio-v1'));
- assert(cache.includes('./theme-warm.css?v=20261204-studio-v1'));
+ assert(index.includes('./theme-warm.css?v=20261204-studio-v2'));
+ assert(cache.includes('./theme-warm.css?v=20261204-studio-v2'));
  assert(index.includes('./geist-fonts.css?v=20261122-dedup-cancelled-v1'));
  // 旧暖木色不得残留在具体规则里（:root 里的旧令牌由主题层覆盖，保留仅为可回滚）
  const wsRules=ws.replace(/:root\{[^}]*\}/g,'');

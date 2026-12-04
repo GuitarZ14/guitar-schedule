@@ -24,7 +24,7 @@ function workspace() {
   });
   vm.runInContext(source, context);
   const run = code => vm.runInContext(code, context);
-  run(`weekStart='2026-10-19'; monthCursor='2026-10'; dayCursor='2026-10-24';
+  run(`weekStart='2026-10-19'; monthCursor='2026-10';
     students=[{id:'a',name:'甲'},{id:'b',name:'乙'}];
     courses=[
       {id:'1',studentId:'a',date:'2026-10-19',start:'09:00',end:'10:00',status:'done'},
@@ -56,11 +56,11 @@ test('weekly overview respects date boundaries, statuses and overnight duration'
   assert.match(result, /<b>2<small>小时/);
 });
 
-test('daily view and student filter share the same overview scope', () => {
+test('weekly view and student filter share the same overview scope', () => {
   const { run, elements } = workspace();
-  run("viewMode='day'; filterStudent='a'; renderWorkspaceSummary()");
-  assert.match(elements.get('workspaceSummary').innerHTML, /当日课程<\/span><b>1/);
-  assert.match(elements.get('workspaceSummary').innerHTML, /已完成<\/span><b>0/);
+  run("viewMode='week'; filterStudent='a'; renderWorkspaceSummary()");
+  assert.match(elements.get('workspaceSummary').innerHTML, /本周课程<\/span><b>2/);
+  assert.match(elements.get('workspaceSummary').innerHTML, /已完成<\/span><b>1/);
   run("filterStudent='b'; renderWorkspaceSummary()");
   assert.match(elements.get('workspaceSummary').innerHTML, /<b>0<small>小时/);
   run("currentTab='edit'; renderWorkspaceSummary()");
@@ -153,4 +153,11 @@ test('monthly lesson dates can be expanded by click or keyboard', () => {
   assert.match(report, /<details class="stat-dates"><summary aria-label="查看甲的上课日期">/);
   assert.match(report, /10月19号/);
   assert.doesNotMatch(report, /10月24号/);
+});
+
+test('calendar offers only week and month without removing the Today summary',()=>{
+ assert.deepEqual([...html.matchAll(/<button data-mode="([^"]+)"/g)].map(x=>x[1]),['week','month']);
+ assert.doesNotMatch(source,/renderDay\(|dayCursor/);
+ assert.match(html,/id="todayBar"/);
+ assert.match(html,/id="navToday"/);
 });
