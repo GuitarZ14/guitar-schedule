@@ -131,7 +131,8 @@ test('website scripts contain verified controls, cloud gating and bumped PWA cac
  assert(read('teaching-desktop.js').includes('lastState === \'saved\''));
  assert(read('index.html').includes('./teaching-package-actions.js?v=20261112-package-v1'));
  assert(read('service-worker.js').includes('./teaching-package-dialog.js?v=20261112-package-v1'));
- assert(read('service-worker.js').includes('guitar-wb-v96-dedup-cancelled-v1'));
+ const cacheVersion=Number(read('service-worker.js').match(/const CACHE = 'guitar-wb-v(\d+)-[^']+';/)?.[1]);
+ assert(cacheVersion>=96, 'do not regress below the deduplicated package cache');
 });
 
 test('a local edit during the confirmation pull is never overwritten by a stale ledger snapshot',async()=>{

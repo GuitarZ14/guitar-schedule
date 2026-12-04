@@ -72,10 +72,13 @@ test('page now scans all assignments and PWA assets have a fresh version',()=>{
  assert(html.includes('部分课程未能读取'));
  assert(!html.includes('courses.slice(page * 28'));
  assert(index.includes('./teaching-homework-index.js?v=20261118-batch-recovery-v1'));
- assert(cache.includes('guitar-wb-v96-dedup-cancelled-v1'));
+ const activeTheme=index.match(/href="(\.\/theme-warm\.css\?v=[^"]+)"/)?.[1];
+ assert(activeTheme, 'the active theme must have a versioned URL');
+ assert(cache.includes("'"+activeTheme+"'"), 'the active versioned theme must be precached');
+ assert.match(cache,/const CACHE = 'guitar-wb-v\d+-warm-theme-v\d+';/);
 });
 test('swiss stage 2: week grid rows, student table scroll, modal single column',()=>{
- const theme=fs.readFileSync(path.join(__dirname,'../theme-swiss.css'),'utf8');
+ const theme=fs.readFileSync(path.join(__dirname,'../theme-warm.css'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  // 周课表课程卡：三行结构（时间 / 学员 / 内容摘要），内容行由 courseContent 首行渲染
  assert(index.includes('<div class="cc">'));
@@ -115,25 +118,29 @@ test('swiss stage 2: week grid rows, student table scroll, modal single column',
  assert(theme.includes('#courseModal #fCourseType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'));
 });
 
-test('swiss monochrome theme: black/white tokens, sharp corners, monochrome sidebar',()=>{
- const theme=fs.readFileSync(path.join(__dirname,'../theme-swiss.css'),'utf8');
+test('warm cream theme: warm tokens, rounded corners, terracotta primary, status colors',()=>{
+ const theme=fs.readFileSync(path.join(__dirname,'../theme-warm.css'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const ws=fs.readFileSync(path.join(__dirname,'../workspace.css'),'utf8');
- // 令牌：纯黑白 + 直角 + 无阴影
- assert(theme.includes('--paper:#FFFFFF'));
- assert(theme.includes('--primary:#000000'));
- assert(theme.includes('--text:#000000'));
- assert(theme.includes('--line:#E5E5E5'));
- assert(theme.includes('--r-sm:0px; --r-md:0px; --r-lg:0px'));
- assert(theme.includes('--sh-1:none'));
- // 侧栏与按钮：黑字白底、主按钮黑底
+ const cache=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
+ // 令牌：奶油底 + 陶土橙主色 + 圆角 + 暖色阴影
+ assert(theme.includes('--paper:#FBF5EA'));
+ assert(theme.includes('--primary:#B85420'));
+ assert(theme.includes('--text:#3B2A1E'));
+ assert(theme.includes('--line:#EADCC4'));
+ assert(theme.includes('--r-sm:8px; --r-md:12px; --r-lg:18px'));
+ assert(theme.includes('--sh-1:0 1px 2px rgba(122,82,40,.06)'));
+ // 黑白主题的纯黑/纯白硬编码不得残留在规则里（只允许用令牌）
+ assert(!/(^|[;{\s])(background|color|border[a-z-]*):[^;{}]*#(000|fff)\b/i.test(theme.replace(/\/\*[\s\S]*?\*\//g,'')));
+ // 侧栏与按钮：当前页陶土橙浅底，主按钮陶土橙
  assert(theme.includes('.sidebar .nav-item.active{'));
- assert(theme.includes('button.primary{background:#000;color:#fff;border-color:#000;}'));
+ assert(theme.includes('button.primary{background:var(--primary);color:var(--on-accent);border-color:var(--primary);}'));
  // 今日卡：移动端纵向时间轴（≤700px 换成单列，靠竖线串联）
  assert(theme.includes('.tf-node::before{'));
  assert(theme.includes('grid-template-columns:40px 12px minmax(0,1fr) auto;'));
  // 主题层必须被页面与 Service Worker 引用，否则线上不生效、离线不缓存
- assert(index.includes('./theme-swiss.css?v=20261122-dedup-cancelled-v1'));
+ assert(index.includes('./theme-warm.css?v=20261204-warm-v1'));
+ assert(cache.includes('./theme-warm.css?v=20261204-warm-v1'));
  assert(index.includes('./geist-fonts.css?v=20261122-dedup-cancelled-v1'));
  // 旧暖木色不得残留在具体规则里（:root 里的旧令牌由主题层覆盖，保留仅为可回滚）
  const wsRules=ws.replace(/:root\{[^}]*\}/g,'');
@@ -143,5 +150,5 @@ test('swiss monochrome theme: black/white tokens, sharp corners, monochrome side
  assert(!wsRules.includes('#FBF8F2'));
  assert(!wsRules.includes('#F7F5F0'));
  // 浏览器状态栏底色跟随主题
- assert(index.includes('theme-color" content="#FFFFFF'));
+ assert(index.includes('theme-color" content="#FBF5EA'));
 });
