@@ -1,34 +1,31 @@
 /* ============================================================================
-   Warm Cream 暖奶油主题层（替换 theme-swiss.css）
-   纯样式覆盖，不修改结构、ID、脚本；把 index.html 里的引用改回 theme-swiss.css 即可回到黑白版。
-   色板：奶油底 #FBF5EA · 暖白卡片 · 陶土橙（主操作/待上）· 鼠尾草绿（已上）· 玫瑰（请假）
-         · 荧光笔黄（今天/重点数字，呼应「张老师吉他课」海报的手绘荧光笔高亮）
-   第 1–15 节由原 Swiss 版逐规则换色换形得来（结构与响应式断点保持不变）；
-   文件末尾「16. 暖色强化」补充层次、状态色与重点强调。
+   Studio Slate · 石墨灰 × 松柏青
+   Neutral surfaces, accessible status colors and compact, contained highlights.
+   Presentation only; layout, record IDs, course data and interactions are unchanged.
    ========================================================================== */
-
 /* ---------- 1. 设计令牌 ---------- */
 :root{
-  --paper:#FBF5EA; --paper-2:#F6ECD9;
-  --surface:#FFFDF8; --tint:#F5E9D3; --tint-2:#FAF2E4;
-  --line:#EADCC4; --line-soft:#F1E7D3; --line-strong:#D8C7A8;
-  --text:#3B2A1E; --text-2:#5C4636; --muted:#7A654F; --muted-2:#9A866F;
-  --primary:#B85420; --primary-d:#9A4318; --primary-soft:#FBE6D3; --on-accent:#FFF8EE;
-  --marker:#FFD978; --marker-soft:#FFF3D1;
-  --sage:#5E8559; --sage-d:#4A6B46; --sage-soft:#E5EEDC;
-  --rose:#B9504A; --rose-d:#9C3F3A; --rose-soft:#F8E0DB;
-  --teal:#3F7F80; --teal-d:#316566; --teal-soft:#DDECEA;
+  --paper:#F5F7F6; --paper-2:#F0F3F2;
+  --surface:#FFFFFF; --tint:#EAF0EE; --tint-2:#F6F8F7;
+  --line:#DDE5E2; --line-soft:#E8EEEC; --line-strong:#B9CBC5;
+  --text:#202E2C; --text-2:#364A46; --muted:#566761; --muted-2:#5E706A;
+  --primary:#315F57; --primary-d:#234B45; --primary-soft:#E2EFEB; --on-accent:#FFFFFF;
+  --scheduled:#547493; --scheduled-ink:#334F6C; --scheduled-soft:#EDF3F8;
+  --marker:#BFDAD1; --marker-soft:#EFF6F3;
+  --sage:#42785C; --sage-d:#295741; --sage-soft:#E9F3EC;
+  --rose:#9D5870; --rose-d:#793650; --rose-soft:#F8EDF1;
+  --teal:#71629A; --teal-d:#514272; --teal-soft:#F0EDF8;
   --greige:var(--line); --wood:var(--surface); --wood-d:var(--primary); --ink:var(--text); --clay:var(--primary);
   --glass:var(--surface); --glass-strong:var(--surface); --glass-border:var(--line);
   --green:var(--sage); --green-soft:var(--sage-soft);
   --blue:var(--teal); --blue-soft:var(--teal-soft);
   --red:var(--rose); --red-soft:var(--rose-soft);
   --gray:var(--muted); --gray-soft:var(--tint);
-  --warn:#8A5A12; --warn-soft:var(--marker-soft);
+  --warn:#744652; --warn-soft:var(--marker-soft);
   --r-sm:8px; --r-md:12px; --r-lg:18px; --r-pill:999px;
-  --sh-1:0 1px 2px rgba(122,82,40,.06),0 2px 8px rgba(122,82,40,.05);
-  --sh-2:0 2px 6px rgba(122,82,40,.07),0 8px 24px rgba(122,82,40,.07);
-  --sh-3:0 16px 48px rgba(90,56,24,.20);
+  --sh-1:0 1px 2px rgba(32,58,52,.06),0 2px 8px rgba(32,58,52,.05);
+  --sh-2:0 2px 6px rgba(32,58,52,.07),0 8px 24px rgba(32,58,52,.07);
+  --sh-3:0 16px 48px rgba(26,49,44,.20);
   --font-body:"Geist","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;
   --font-display:var(--font-body);
   /* 原等宽字体改为 Geist 比例字体 + 等宽数字：保持数字对齐，去掉技术感 */
@@ -36,7 +33,7 @@
   --t:.16s ease;
 }
 
-/* 来自 workspace.css 的写死中性色，按同一套令牌换成暖色（位于 Swiss 派生规则之前，同权重下由后者覆盖） */
+/* 来自 workspace.css 的写死中性色，按同一套令牌统一到主题令牌（位于 Swiss 派生规则之前，同权重下由后者覆盖） */
 .balance-overview{border-radius:var(--r-lg);background:var(--surface);}
 .balance-detail{background:var(--surface);border-radius:var(--r-lg);}
 .balance-hero{background:var(--primary-soft);border-radius:var(--r-sm);}
@@ -181,7 +178,7 @@ button.primary{background:var(--primary);}
 .today-focus{border-radius:var(--r-lg);}
 .tf-count{background:var(--primary-soft);border-radius:var(--r-pill);}
 
-/* 来自 teaching-course-workspace.css 的写死中性色，按同一套令牌换成暖色（位于 Swiss 派生规则之前，同权重下由后者覆盖） */
+/* 来自 teaching-course-workspace.css 的写死中性色，按同一套令牌统一到主题令牌（位于 Swiss 派生规则之前，同权重下由后者覆盖） */
 #courseModal .course-workspace-sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);}
 .course-workspace-context{color:var(--text-2);}
 .course-workspace-nav button{border-radius:var(--r-sm);}
@@ -1228,7 +1225,7 @@ body.sw-drawer-open .sw-drawer-close{display:inline-flex;}
   }
 }
 
-/* ---------- 16. 暖色强化：层次、状态色、重点强调 ---------- */
+/* ---------- 16. 视觉层次：层次、状态色、重点强调 ---------- */
 ::selection{background:var(--marker);color:var(--text);}
 body{line-height:1.55;}
 
@@ -1239,11 +1236,11 @@ body{line-height:1.55;}
 .salary-result,.extra-income,.salary-history,.balance-overview{box-shadow:var(--sh-1);}
 .balance-overview{background:var(--surface);}
 
-/* 按钮：次级按钮暖白 + 轻影，主按钮陶土橙 */
-button.primary,.top-add{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(184,84,32,.28);}
+/* 按钮：次级按钮中性白与轻影，主按钮松柏青 */
+button.primary,.top-add{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(49,95,87,.14);}
 button.primary:hover,.top-add:hover{background:var(--primary-d);border-color:var(--primary-d);color:var(--on-accent);opacity:1;}
 button:focus-visible,a:focus-visible,.ccard:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
-input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(184,84,32,.16);}
+input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(49,95,87,.16);}
 
 /* 侧栏 / 品牌 */
 .brand svg{color:var(--primary);}
@@ -1264,7 +1261,7 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .sidebar .remind-head svg{color:var(--primary);}
 .sidebar .remind-card{background:var(--surface);margin:auto 12px 0;border:1px solid var(--line);border-radius:var(--r-md);}
 .switch input:checked + .slider{background:var(--sage);}
-.switch .slider::before{box-shadow:0 1px 3px rgba(60,40,20,.25);}
+.switch .slider::before{box-shadow:0 1px 3px rgba(38,65,58,.25);}
 
 /* 顶栏 */
 .topbar{border-bottom-color:var(--line);}
@@ -1281,13 +1278,12 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .summary-metric:nth-child(3) b{color:var(--text);}
 .summary-metric:last-child{border-right:0;}
 
-/* 今日卡：奶油渐变 + 荧光笔高亮的大数字 */
-.today-focus{background:linear-gradient(135deg,var(--surface) 0%,var(--marker-soft) 130%);}
+/* 今日卡：白底，只有数字与日期使用强调色 */
+.today-focus{background:var(--surface);}
 .tf-eyebrow{color:var(--primary);font-weight:600;}
 .tf-num{
-  color:var(--text);font-weight:700;letter-spacing:-.04em;
-  background:linear-gradient(transparent 64%,var(--marker) 64%,var(--marker) 92%,transparent 92%);
-  padding:0 8px;margin-left:-8px;
+  color:var(--primary-d);font-weight:700;letter-spacing:-.05em;
+  background:none;padding:0;margin-left:0;
 }
 .tf-axis{background:var(--line-strong);}
 .tf-dot{width:11px;height:11px;background:var(--primary);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--primary);}
@@ -1297,7 +1293,7 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .tf-sub-n{font-weight:700;color:var(--primary-d);}
 .tf-sub:nth-child(2) .tf-sub-n{color:var(--sage-d);}
 .tf-sub:nth-child(3) .tf-sub-n{color:var(--text);}
-.tf-subs{border-top-style:dashed;}
+.tf-subs{border-top-style:solid;}
 .tf-count{background:var(--primary-soft);border-color:transparent;color:var(--primary-d);font-weight:600;}
 .pending-card .titem .when{color:var(--primary-d);font-weight:700;}
 .pending-card .titem{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;}
@@ -1342,11 +1338,11 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .ccard .cn{font-weight:700;}
 .ccard .ct{color:var(--primary-d);font-weight:500;}
 .ccard .cc{color:var(--muted);}
-.ccard.done{background:var(--sage-soft);border-color:#D3E1C8;border-left-color:var(--sage);box-shadow:none;}
+.ccard.done{background:var(--sage-soft);border-color:#D5E6DC;border-left-color:var(--sage);box-shadow:none;}
 .ccard.done .ct{color:var(--sage-d);}
 .ccard.done .cn{color:var(--sage-d);}
 .ccard.done .cc{color:var(--sage-d);opacity:.85;}
-.ccard.absent{background:var(--rose-soft);border-color:#EFC9C3;border-left-color:var(--rose);border-left-style:solid;box-shadow:none;}
+.ccard.absent{background:var(--rose-soft);border-color:#EAD3DD;border-left-color:var(--rose);border-left-style:solid;box-shadow:none;}
 .ccard.absent .ct,.ccard.absent .cn,.ccard.absent .cc{color:var(--rose-d);}
 .ccard.cancelled{background:var(--tint-2);border-color:var(--line);border-left-color:var(--line-strong);box-shadow:none;}
 .ccard.k-trial,.ccard.k-trial:not(.done):not(.absent):not(.cancelled){border-left-style:solid;border-left-color:var(--teal);}
@@ -1370,9 +1366,9 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .kpi span{color:var(--muted);}
 .panel h2,.salary-card h2,.extra-income h4,.salary-history h4,.student-panel .sec-head h2{font-weight:700;}
 .duration-track,.capacity-track{height:8px;border-radius:var(--r-pill);background:var(--tint);}
-.duration-track span,.capacity-track i{border-radius:var(--r-pill);background:linear-gradient(90deg,var(--marker),var(--primary));}
+.duration-track span,.capacity-track i{border-radius:var(--r-pill);background:var(--primary);}
 .capacity-warn{background:var(--marker-soft);border-left-color:var(--marker);}
-.salary-result{background:linear-gradient(160deg,var(--surface) 0%,var(--marker-soft) 140%);}
+.salary-result{background:var(--surface);}
 .salary-result .amount{color:var(--primary-d);font-weight:700;}
 .salary-formula .sum{color:var(--primary-d);}
 .salary-input-row input[type=number]{border-color:var(--line-strong);color:var(--primary-d);}
@@ -1384,7 +1380,7 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 #courseModal #fCourseType .seg-btn.on,.seg-btn.on{background:var(--primary);border-color:var(--primary);color:var(--on-accent);}
 #courseModal .course-workspace-tabs button[aria-pressed=true]{box-shadow:inset 0 3px 0 var(--primary);border-radius:var(--r-sm) var(--r-sm) 0 0;}
 
-/* 学员档案抽屉：左侧圆角 + 暖色阴影 */
+/* 学员档案抽屉：左侧圆角与轻影 */
 .balance-detail{border-left:1px solid var(--line);box-shadow:var(--sh-3);border-radius:var(--r-lg) 0 0 var(--r-lg);}
 body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 .balance-detail .balance-hero{background:var(--primary-soft);border-radius:var(--r-md);}
@@ -1400,15 +1396,15 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 
 /* 手机：数字与卡片再收紧，保证一屏看得清 */
 @media(max-width:700px){
-  .tf-num{padding:0 6px;margin-left:-6px;}
+  .tf-num{padding:0;margin-left:0;}
   .today-focus,.workspace-summary,.pending-card,.schedule-panel{border-radius:var(--r-lg);}
   .ccard{padding:8px 9px 9px;}
   .tf-dot{width:10px;height:10px;}
 }
 
-/* 课程弹窗补充：主操作陶土橙、提示条荧光笔黄、课程状态配色 */
+/* 课程弹窗补充：松柏青主操作、低对比提示条、课程状态配色 */
 #courseModal .course-workspace-sheet{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-3);}
-#courseModal #courseSaveShare{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(184,84,32,.28);}
+#courseModal #courseSaveShare{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(49,95,87,.14);}
 #courseModal #courseSaveShare:hover{background:var(--primary-d);border-color:var(--primary-d);color:var(--on-accent);}
 #courseModal .cw-tip-card{background:var(--marker-soft);border-left:3px solid var(--marker);border-radius:var(--r-md);}
 #courseModal .cw-status-control[data-status=done]>summary::before{background:var(--sage);}
@@ -1416,3 +1412,16 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 #courseModal .cw-status-control[data-status=cancelled]>summary::before{background:var(--muted);}
 #courseModal .cw-title-mark{background:var(--primary-soft);color:var(--primary);border-radius:var(--r-md);}
 #courseModal .cw-overview-row strong.cw-overview-mode{background:var(--tint);border-radius:var(--r-pill);}
+
+
+/* Keep the pine accent for selection and focus; lesson statuses use their own pigments. */
+.sidebar{background:var(--paper-2);}
+.tf-dot:not(.done):not(.warn){background:var(--scheduled);box-shadow:0 0 0 1px var(--scheduled);}
+.pending-card .titem .when{color:var(--scheduled-ink);}
+.badge.planned{background:var(--scheduled-soft);color:var(--scheduled-ink);}
+.legend-dot:not(.done):not(.absent):not(.cancelled){border-left-color:var(--scheduled);}
+.ccard:not(.done):not(.absent):not(.cancelled):not(.k-trial){border-left-color:var(--scheduled);box-shadow:none;}
+.ccard:not(.done):not(.absent):not(.cancelled):not(.k-trial) .ct{color:var(--scheduled-ink);}
+.ccard:not(.done):not(.absent):not(.cancelled):not(.k-trial):hover{border-color:var(--scheduled);box-shadow:var(--sh-1);}
+.daycol.today{background:var(--marker-soft);}
+.daycol.today .dh{box-shadow:inset 0 2px 0 var(--primary);}
