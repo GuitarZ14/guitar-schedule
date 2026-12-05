@@ -3,7 +3,7 @@
  *       JSONBin 备份接口始终走网络（不缓存，避免脏数据）。
  * 更新：改 CACHE 版本号即可让旧缓存失效。
  */
-const CACHE = 'guitar-wb-v103-studio-theme-v2';
+const CACHE = 'guitar-wb-course-field-merge-20261205-v1';
 
 // 应用外壳（缓存这些即可离线运行；任意文件缺失也不阻断安装）
 const SHELL = [
@@ -20,8 +20,8 @@ const SHELL = [
   './teaching-balances.js?v=20261112-insights-v1',
   './teaching-package-actions.js?v=20261112-package-v1',
   './teaching-package-dialog.js?v=20261112-package-v1',
-  './teaching-sync.js?v=20261112-history-v1',
-  './teaching-desktop.js?v=20261129-hidden-flush-v1',
+  './teaching-sync.js?v=20261205-course-field-merge-v1',
+  './teaching-desktop.js?v=20261205-course-field-merge-v1',
   './teaching-reminders.js?v=20261112-v1',
   './teaching-student-insights.js?v=20261112-v1',
   './teaching-student-detail.js?v=20261117-schedule-v1',
