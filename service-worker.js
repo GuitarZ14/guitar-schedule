@@ -3,7 +3,7 @@
  *       JSONBin 备份接口始终走网络（不缓存，避免脏数据）。
  * 更新：改 CACHE 版本号即可让旧缓存失效。
  */
-const CACHE = 'guitar-wb-course-field-merge-20261205-v1';
+const CACHE = 'guitar-wb-course-field-merge-20261205-v1-rainy-brand-v1';
 
 // 应用外壳（缓存这些即可离线运行；任意文件缺失也不阻断安装）
 const SHELL = [
@@ -11,6 +11,7 @@ const SHELL = [
   './index.html',
   './course-hero-illustration.svg',
   './design-cat.webp',
+  './icons/rainy-brand-128.png',
   './design-hero.webp',
   './design-hero-mask.svg',
   './teaching-core.js?v=20261122-dedup-cancelled-v1',
