@@ -14,11 +14,79 @@
     delete expected[field]; delete actual[field];
     return core.same(expected, actual) && history.every(entry => savedHistory.some(item => core.same(entry, item)));
   }
+  // Compare each field to the last acknowledged snapshot. Keep dependent
+  // scheduling and attendance fields together rather than mixing half a change.
+  const courseGroups = {
+    student: ['studentId', 'isTrial', 'trialName'],
+    slot: ['date', 'start', 'end'],
+    type: ['courseType', 'courseCategory'],
+    attendance: ['status', 'leaveReason', 'attendanceUpdatedAt'],
+  };
+  const groupedCourseFields = new Set(['id', 'attendanceHistory', ...Object.values(courseGroups).flat()]);
+  const selectFields = (record, keys) => Object.fromEntries(keys.filter(k => Object.hasOwn(record, k)).map(k => [k, record[k]]));
+  function mergeCourse(old, local, remote, preferLocal = true) {
+    // Never auto-attach notes or attendance written for one student to another.
+    const mine = selectFields(local, courseGroups.student);
+    const theirs = selectFields(remote, courseGroups.student);
+    const original = selectFields(old, courseGroups.student);
+    if (!core.same(mine, original) || !core.same(theirs, original)) return null;
+    const fields = [];
+    let attendanceConflict = false;
+    function pick(before, a, b, field) {
+      if (core.same(a, before)) return b;
+      if (core.same(b, before) || core.same(a, b)) return a;
+      fields.push(field);
+      if (field === 'attendance') attendanceConflict = true;
+      return preferLocal ? a : b;
+    }
+    const pairs = [['id', old.id]];
+    for (const [field, keys] of Object.entries(courseGroups)) {
+      const before = selectFields(old, keys), a = selectFields(local, keys), b = selectFields(remote, keys);
+      // A timestamp alone is not a competing decision when both sides record the
+      // same status and reason (e.g. the same class completed on both devices).
+      const stateFields = ['status', 'leaveReason'];
+      const chosen = field === 'attendance' && core.same(selectFields(a, stateFields), selectFields(b, stateFields))
+        ? ((a.attendanceUpdatedAt || '') > (b.attendanceUpdatedAt || '') ? a : b)
+        : pick(before, a, b, field);
+      pairs.push(...Object.entries(chosen));
+    }
+    for (const key of new Set([...Object.keys(old), ...Object.keys(local), ...Object.keys(remote)])) {
+      if (groupedCourseFields.has(key)) continue;
+      const chosen = pick(selectFields(old, [key]), selectFields(local, [key]), selectFields(remote, [key]), key);
+      pairs.push(...Object.entries(chosen));
+    }
+    const history = [], historyInputs = [old, remote, ...(!attendanceConflict || preferLocal ? [local] : [])];
+    for (const record of historyInputs) {
+      for (const entry of (Array.isArray(record.attendanceHistory) ? record.attendanceHistory : [])) {
+        if (!history.some(saved => core.same(saved, entry))) history.push(entry);
+      }
+    }
+    if (history.length || historyInputs.some(record => Array.isArray(record.attendanceHistory))) pairs.push(['attendanceHistory', history]);
+    const value = Object.fromEntries(pairs);
+    try { core.validate('courses', value); } catch (_) { return null; }
+    return { value, fields };
+  }
+  function courseConflictFields(record, fields) {
+    return Object.fromEntries(fields.map(field => [field, courseGroups[field]
+      ? selectFields(record, courseGroups[field]) : (Object.hasOwn(record, field) ? record[field] : null)]));
+  }
   function merge(base, local, remote) {
     const result = core.merge(base, local, remote);
     // A state-only edit may merge with remote profile/package changes. A state
     // changed differently on both devices still requires an explicit decision.
     result.conflicts = result.conflicts.filter(c => {
+      if (c.kind === 'courses' && c.local && c.remote) {
+        const old = base.courses.find(s => s.id === c.id);
+        const combined = old && mergeCourse(old, c.local, c.remote);
+        if (combined) {
+          result.data.courses = result.data.courses.map(s => s.id === c.id ? combined.value : s);
+          if (!combined.fields.length) return false;
+          c.fields = combined.fields;
+          c.localFields = courseConflictFields(c.local, c.fields);
+          c.remoteFields = courseConflictFields(c.remote, c.fields);
+        }
+        return true;
+      }
       const old = base.students.find(s => s.id === c.id);
       if (c.kind !== 'students' || !old || !c.local || !c.remote) return true;
       let value;
@@ -55,15 +123,27 @@
           if (state.data[kind].some(item => !nextIds.has(item.id)))
             throw new Error('禁止直接删除学员或课程，请通过停课、结课、取消或隐藏保留历史');
         }
-        state.data = next; persist(); emit(pendingConflict ? 'conflict' : 'pending', api.conflicts());
+        state.data = next; persist();
+        const conflicts = api.conflicts();
+        emit(conflicts ? 'conflict' : 'pending', conflicts);
       },
-      conflicts: () => pendingConflict && core.clone(merge(state.base, state.data, pendingConflict.remote.data).conflicts),
+      conflicts() {
+        if (!pendingConflict) return null;
+        const conflicts = merge(state.base, state.data, pendingConflict.remote.data).conflicts;
+        return conflicts.length ? core.clone(conflicts) : null;
+      },
       resolve(useLocal) {
         if (!pendingConflict) return;
         const { remote } = pendingConflict;
         const latest = merge(state.base, state.data, remote.data);
         latest.conflicts.forEach(c => {
           let chosen = useLocal ? c.local : c.remote;
+          if (c.kind === 'courses' && c.fields) {
+            const before = state.base.courses.find(s => s.id === c.id);
+            const combined = mergeCourse(before, c.local, c.remote, useLocal);
+            if (!combined) throw new Error('课程字段组合无效，请重新核对');
+            chosen = combined.value;
+          }
           const old = state.base.students.find(s => s.id === c.id);
           if (c.kind === 'students' && chosen && c.local && c.remote && onlyStatus(old, c.local)) {
             // Resolve only the requested state; always retain the newest cloud
@@ -85,7 +165,13 @@
       },
       sync() {
         if (running) return running;
-        if (pendingConflict) { emit('conflict', api.conflicts()); return Promise.resolve(false); }
+        if (pendingConflict) {
+          const conflicts = api.conflicts();
+          if (conflicts) { emit('conflict', conflicts); return Promise.resolve(false); }
+          // Re-evaluate old whole-record conflicts after updating the client.
+          // Re-pull before sending, since the held server revision may be stale.
+          pendingConflict = null; persist();
+        }
         running = (async () => {
           emit('syncing');
           try {

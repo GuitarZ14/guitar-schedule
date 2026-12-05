@@ -162,8 +162,11 @@
   }
   function resolveConflicts(conflicts) {
     if (conflictOpen) return; conflictOpen = true;
-    const { d, close } = dialog('同一记录在两端修改');
-    const explain = document.createElement('p'); explain.textContent = '请比较以下记录。选择会应用于本次列出的全部冲突，其他记录正常合并。'; d.append(explain);
+    const fieldsOnly = conflicts.length > 0 && conflicts.every(c => c.kind === 'courses' && c.fields);
+    const { d, close } = dialog(fieldsOnly ? '课程的同一项在两端修改' : '同一记录在两端修改');
+    const explain = document.createElement('p');
+    explain.textContent = fieldsOnly ? '下面只列有冲突的项目。选本机或云端，只会替换这些项目，其他改动会自动保留。' : '下面列出待确认的冲突。课程已列出的项目按字段处理，其他冲突仍按整条记录处理。';
+    d.append(explain);
     const describe = x => x ? JSON.stringify(x, null, 2) : '已删除';
     conflicts.forEach(c => {
       const h = document.createElement('h4'); h.textContent = c.kind === 'students' ? '学员：' + (c.local?.name || c.remote?.name || c.id) : c.kind + ' / ' + c.id;
@@ -174,6 +177,25 @@
         const names = window.TeachingStudentStatus.labels;
         const comparison = document.createElement('p'); comparison.textContent = '本机状态：' + (names[c.local.stuStatus || 'active'] || '未知') + '；GuitarBuddy 状态：' + (names[c.remote.stuStatus || 'active'] || '未知');
         const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = '查看完整记录差异'; details.append(summary, pre); d.append(comparison, details);
+      } else if (c.kind === 'courses' && c.fields) {
+        h.textContent = '课程：' + [c.local.date, c.local.start].filter(Boolean).join(' ');
+        const labels = { lessonContent: '上课内容', homework: '作业', note: '备注', song: '曲目', focus: '重点', instrument: '乐器', attendance: '上课状态', slot: '上课时间', type: '课程类型' };
+        const valueText = (key, value) => {
+          if (key === 'attendance' && value) return [core.STATUS[value.status] || value.status, value.leaveReason].filter(Boolean).join(' · ') || '未填写';
+          if (key === 'slot' && value) return [value.date, value.start, value.end].filter(Boolean).join(' ');
+          if (key === 'type' && value) {
+            const type = value.courseCategory || value.courseType;
+            return ({ regular: '常规课', trial: '体验课', online: '网课', home: '上门教学' })[type] || type || '未填写';
+          }
+          if (value == null || value === '') return '未填写';
+          return typeof value === 'object' ? JSON.stringify(value) : String(value);
+        };
+        for (const key of c.fields) {
+          const heading = document.createElement('h5'); heading.textContent = Object.hasOwn(labels, key) ? labels[key] : key;
+          const comparison = document.createElement('pre'); comparison.style.cssText = pre.style.cssText;
+          comparison.textContent = '本机：' + valueText(key, c.localFields[key]) + '\n云端：' + valueText(key, c.remoteFields[key]);
+          d.append(heading, comparison);
+        }
       } else d.append(pre);
     });
     const accountConflict = conflicts.some(c => c.kind === 'students' &&
@@ -184,17 +206,29 @@
       warning.style.color = '#9f4938'; warning.setAttribute('role','alert'); d.append(warning);
     }
     [true, false].forEach(useLocal => {
-      const b = document.createElement('button'); b.textContent = useLocal ? '保留本机版本' : '采用云端版本';
+      const b = document.createElement('button'); b.textContent = fieldsOnly
+        ? (useLocal ? '冲突项用本机' : '冲突项用云端')
+        : (useLocal ? '保留本机版本' : '采用云端版本');
       b.disabled = accountConflict && useLocal;
       if (b.disabled) b.title = '课包冲突不能用本机版本覆盖云端，请先核对流水';
       b.onclick = () => {
         if (accountConflict && !useLocal && !window.confirm('确认已导出本机备份并核对课包？采用云端会舍弃本机未同步的课包修改，不能直接重复充值。')) return;
-        try { client.resolve(useLocal); d.close(); flush(); }
+        try {
+          const latest = client.conflicts();
+          if (!core.same(latest, conflicts)) {
+            d.addEventListener('close', () => { if (latest) resolveConflicts(latest); else flush(); }, { once: true });
+            d.close();
+            return;
+          }
+          client.resolve(useLocal); d.close(); flush();
+        }
         catch (e) { window.alert('无法处理冲突：' + e.message); }
       };
       b.style.marginRight = '10px'; d.append(b);
     });
-    const stateHint = document.createElement('p'); stateHint.textContent = '学员状态冲突会保留云端最新课包；未采用的本机状态操作会标记在历史中。'; d.append(stateHint);
+    if (conflicts.some(c => c.kind === 'students')) {
+      const stateHint = document.createElement('p'); stateHint.textContent = '学员状态冲突会保留云端最新课包；未采用的本机状态操作会标记在历史中。'; d.append(stateHint);
+    }
     close.textContent = '稍后处理'; d.append(close); d.addEventListener('close', () => { conflictOpen = false; }, { once: true }); d.showModal();
   }
   // Package operations are the only write path for lessonAccount on desktop.

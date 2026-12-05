@@ -1684,10 +1684,25 @@ function openLessonRecord(id){
 function saveLessonRecord(e){
   e.preventDefault();
   const c=courses.find(x=>x.id===editingLessonId);
-  if(!allowOverwrite('课程',editingLessonBaseline,c)) return;
-  if(!c) return;
-  c.homework=document.getElementById('lessonHomework').value.trim();
-  c.lessonContent=document.getElementById('lessonContent').value.trim();
+  const baseline=editingLessonBaseline;
+  if(!c || !baseline) { allowOverwrite('课程',baseline,c); return; }
+  if(['studentId','isTrial','trialName'].some(k=>baseline[k]!==c[k])){
+    alert('这节课的学员已变化。请先复制你填写的内容，再刷新核对学员。'); return;
+  }
+  const draft={
+    homework:document.getElementById('lessonHomework').value.trim(),
+    lessonContent:document.getElementById('lessonContent').value.trim()
+  };
+  const before={homework:String(baseline.homework||'').trim(),lessonContent:courseContent(baseline).trim()};
+  const latest={homework:String(c.homework||'').trim(),lessonContent:courseContent(c).trim()};
+  const edited=Object.keys(draft).filter(k=>draft[k]!==before[k]);
+  const conflicting=edited.filter(k=>latest[k]!==before[k] && latest[k]!==draft[k]);
+  if(conflicting.length){
+    const labels={homework:'作业总结',lessonContent:'上课重点'};
+    const detail=conflicting.map(k=>labels[k]+'\n本机：'+(draft[k]||'未填写')+'\n云端：'+(latest[k]||'未填写')).join('\n\n');
+    if(!window.confirm('这些项目在你编辑期间也被修改了：\n\n'+detail+'\n\n确定：仅这些冲突项保留本机。取消：保留当前表单，不覆盖。')) return;
+  }
+  edited.forEach(k=>{c[k]=draft[k];});
   saveCourses();
   editingLessonBaseline=null;
   openStudentDetail(lessonStudentId,lessonSelectedDate);
@@ -2568,7 +2583,15 @@ function saveCourse(){
   const savedId=editingCourseId||uid();
   if(editingCourseId){
     const c=courses.find(x=>x.id===editingCourseId);
-    if(!allowOverwrite('课程',editingCourseBaseline,c)) return;
+    const baseline=editingCourseBaseline;
+    const fields=['status','leaveReason','attendanceUpdatedAt','attendanceHistory'];
+    const withoutAttendance=record=>Object.fromEntries(Object.entries(record).filter(([key])=>!fields.includes(key)));
+    // A fresh background pull may update only attendance while this form is open.
+    // Keep that status if the teacher did not change the status in this form.
+    if(baseline && c && data.status===baseline.status && window.TeachingCore.same(withoutAttendance(baseline),withoutAttendance(c))){
+      data.status=c.status;
+    }else if(!allowOverwrite('课程',baseline,c)) return;
+    if(!c) return;
     if(c.status!==data.status) {
       // Keep status transitions auditable across desktop and mini-program.
       data.attendanceUpdatedAt=new Date().toISOString();
@@ -3530,7 +3553,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '2026-11-22-dedup-cancelled-v1';
+const APP_VERSION = '2026-12-05-course-field-merge-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
@@ -3569,8 +3592,8 @@ if ('serviceWorker' in navigator) {
 <script src="./teaching-core.js?v=20261122-dedup-cancelled-v1"></script>
 <script src="./teaching-package-actions.js?v=20261112-package-v1"></script>
 <script src="./teaching-package-dialog.js?v=20261112-package-v1"></script>
-<script src="./teaching-sync.js?v=20261112-history-v1"></script>
-<script src="./teaching-desktop.js?v=20261129-hidden-flush-v1"></script>
+<script src="./teaching-sync.js?v=20261205-course-field-merge-v1"></script>
+<script src="./teaching-desktop.js?v=20261205-course-field-merge-v1"></script>
 <script src="./teaching-reminders.js?v=20261112-v1"></script>
 <script src="./teaching-student-insights.js?v=20261112-v1"></script>
 <script src="./teaching-student-detail.js?v=20261117-schedule-v1"></script>
