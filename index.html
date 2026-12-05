@@ -848,7 +848,7 @@
     <button type="button" class="modal-x" data-close="lessonShareModal" aria-label="关闭">×</button>
     <h3 id="lessonShareTitle">分享预览</h3>
     <img id="lessonShareImage" class="lesson-share-image" alt="课程与作业反馈图">
-    <p class="lesson-sub">可保存图片发给家长，也可长按图片保存。</p>
+    <p class="lesson-sub">点击保存图片；如果没有开始下载，请右键图片选择「图片另存为」，手机可长按图片保存。</p>
     <div class="lesson-actions"><button type="button" id="lessonShareBack">返回详情</button><a id="lessonShareSave" class="lesson-save">保存图片</a></div>
   </div>
 </div>
@@ -1735,6 +1735,7 @@ function createLessonShareImage(r){
   content.forEach((line,i)=>ctx.fillText(line,72,contentTop+116+i*48));
   return canvas.toDataURL('image/png');
 }
+let lessonShareDownloadUrl='';
 function openLessonShare(id,fromCourse=false){
   const c=courses.find(x=>x.id===id);
   if(!c) return;
@@ -1744,13 +1745,38 @@ function openLessonShare(id,fromCourse=false){
     document.getElementById('lessonShareImage').src=url;
     document.getElementById('lessonShareImage').alt=r.name+' '+r.date+' '+r.time+' 课程与作业反馈图';
     const save=document.getElementById('lessonShareSave');
-    save.href=url; save.download=r.name+'-'+r.date+'-作业总结.png';
+    // Keep a normal download link in the click gesture. The preview remains a
+    // data URL so right-click/long-press still works if downloads are blocked.
+    let downloadUrl=url, imageBlob=null;
+    try{
+      const bytes=atob(url.slice(url.indexOf(',')+1));
+      const data=new Uint8Array(bytes.length);
+      for(let i=0;i<bytes.length;i++) data[i]=bytes.charCodeAt(i);
+      imageBlob=new Blob([data],{type:'image/png'});
+      downloadUrl=URL.createObjectURL(imageBlob);
+    }catch(_){ /* The original data URL remains a usable download target. */ }
+    if(lessonShareDownloadUrl) URL.revokeObjectURL(lessonShareDownloadUrl);
+    lessonShareDownloadUrl=downloadUrl===url?'':downloadUrl;
+    save.href=downloadUrl; save.download=r.name+'-'+r.date+'-作业总结.png';
+    save.onclick=async function(event){
+      if(!imageBlob || typeof window.showSaveFilePicker!=='function') return;
+      event.preventDefault();
+      try{
+        const file=await window.showSaveFilePicker({suggestedName:save.download,types:[{description:'PNG 图片',accept:{'image/png':['.png']}}]});
+        const writable=await file.createWritable();
+        await writable.write(imageBlob);
+        await writable.close();
+      }catch(error){
+        if(error && error.name==='AbortError') return;
+        showToast('保存失败，请右键图片选择「图片另存为」');
+      }
+    };
     lessonShareCourseId=fromCourse?id:'';
     document.getElementById('lessonShareBack').textContent=fromCourse?'返回课程':'返回详情';
     closeAllModals();
     document.getElementById('lessonShareModal').hidden=false;
     save.focus();
-  }catch(e){ showToast('图片生成失败，请重试'); }
+  }catch(e){ showToast('图片生成失败，请重新打开课程后再试'); }
 }
 
 /* ===== stats view ===== */

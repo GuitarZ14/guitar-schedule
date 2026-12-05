@@ -183,3 +183,29 @@ test('trial course sharing uses its own student name and does not expose private
   assert.equal(report.content, '试弹');
   assert.doesNotMatch(JSON.stringify(report), /私密备注/);
 });
+
+test('share saves PNG through picker and keeps an actionable fallback on failure', async () => {
+  const {run,elements}=workspace();
+  run(`var calls=[]; var notices=[]; var atob=()=>String.fromCharCode(137,80,78,71);
+    var Blob=class {constructor(parts,options){this.parts=parts;this.type=options.type}};
+    var URL={createObjectURL:blob=>{calls.push(['blob',blob.type,blob.parts[0].length]);return 'blob:test'},revokeObjectURL:url=>calls.push(['revoke',url])};
+    var window={showSaveFilePicker:async options=>{calls.push(['picker',options.suggestedName]);return {createWritable:async()=>({write:async blob=>calls.push(['write',blob.type]),close:async()=>calls.push(['close'])})}}};
+    showToast=message=>notices.push(message); createLessonShareImage=()=> 'data:image/png;base64,test';
+    openLessonShare('first',true);`);
+  const save=elements.get('lessonShareSave');
+  assert.equal(save.href,'blob:test');
+  let prevented=false;
+  await save.onclick({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(run("calls.some(x=>x[0]==='write'&&x[1]==='image/png')"),true);
+  assert.equal(run("calls.some(x=>x[0]==='close')"),true);
+  run(`window.showSaveFilePicker=async()=>{throw Object.assign(new Error('blocked'),{name:'NotAllowedError'})}`);
+  await save.onclick({preventDefault(){}});
+  assert.match(run('notices[0]'),/右键图片/);
+  run(`window.showSaveFilePicker=async()=>{throw Object.assign(new Error('cancelled'),{name:'AbortError'})}`);
+  await save.onclick({preventDefault(){}});
+  assert.equal(run('notices.length'),1);
+  run(`delete window.showSaveFilePicker;`);
+  prevented=false; await save.onclick({preventDefault(){prevented=true;}});
+  assert.equal(prevented,false);
+});
