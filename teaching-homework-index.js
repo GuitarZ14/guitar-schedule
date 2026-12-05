@@ -52,7 +52,7 @@
     for (const course of items) {
       const entry = found.get(course.id);
       if (!entry) throw new Error('云端课程作业未覆盖本批课程');
-      if (entry.error) { rows.push({course, error:String(entry.error)}); continue; }
+      if (entry.error) { rows.push({course,error:String(entry.error),readFailure:true}); continue; }
       if (!Object.prototype.hasOwnProperty.call(entry, 'plan')) throw new Error('课程作业状态缺失');
       const plan=entry.plan;
       if (!plan) continue;
@@ -74,27 +74,51 @@
     }
     return rows;
   }
-  async function scan(courses, request, onProgress, shouldContinue) {
-    const source=eligible(courses);
-    const batches=[];
-    for(let i=0;i<source.length;i+=BATCH_SIZE)batches.push(source.slice(i,i+BATCH_SIZE));
-    const indexed=new Array(batches.length);
-    let next=0, checked=0, errors=0;
+  async function scan(courses, request, onProgress, shouldContinue, previous) {
+    const source=eligible(courses), sourceCourseIds=source.map(c=>c.id);
+    const canRetry=previous && previous.state==='partial' &&
+      Array.isArray(previous.sourceCourseIds) &&
+      previous.sourceCourseIds.length===source.length &&
+      previous.sourceCourseIds.every((id,i)=>id===sourceCourseIds[i]);
+    const retryIds=new Set(canRetry?previous.failedCourseIds:sourceCourseIds);
+    const work=source.filter(c=>retryIds.has(c.id));
+    const indexed=new Map(source.map(c=>[c.id,[]]));
+    if (canRetry) {
+      for(const row of previous.rows) {
+        if(row.course && indexed.has(row.course.id) && !retryIds.has(row.course.id))
+          indexed.get(row.course.id).push(row);
+      }
+    }
+    // Put a smaller recent slice first, then keep full historical coverage
+    // with batches no larger than the existing API request size.
+    const batches=[], firstSize=canRetry||work.length<=BATCH_SIZE?BATCH_SIZE:12;
+    for(let i=0,size=firstSize;i<work.length;i+=size,size=BATCH_SIZE)batches.push(work.slice(i,i+size));
+    const pending=new Set(work.map(c=>c.id));
+    let next=0;
+    function snapshot() {
+      const rows=Array.from(indexed.values()).flat();
+      const failures=rows.filter(r=>r.batchFailure||r.readFailure);
+      const failedIds=new Set(failures.flatMap(r=>r.failedCourseIds||[r.course.id]));
+      return {rows,checked:source.length-pending.size,total:source.length,
+        found:rows.filter(x=>x.assignment).length,errors:failures.length,sourceCourseIds,
+        failedCourseIds:sourceCourseIds.filter(id=>failedIds.has(id)),
+        pendingCourseIds:sourceCourseIds.filter(id=>pending.has(id)),
+        state:pending.size?'loading':failedIds.size?'partial':'complete'};
+    }
+    const alive=()=>!shouldContinue||shouldContinue();
+    function publish() { if(onProgress && alive())onProgress(snapshot()); }
     async function worker() {
-      while(next<batches.length) {
-        if (shouldContinue && !shouldContinue()) return;
+      while(next<batches.length && alive()) {
         const index=next++, batch=batches[index];
-        // Retry only these read requests. Split slow batches within a fixed
-        // budget; never retry authorization/contract failures or any writes.
-        let recoveryBudget = 6;
+        // Only retry reads, splitting transient failures within a fixed budget.
+        let recoveryBudget=6;
         async function readBatch(items) {
-          if (shouldContinue && !shouldContinue()) return [];
+          if(!alive())return [];
           try {
             const response=await request({action:'teacherCoursePlans',courseIds:items.map(c=>c.id)});
-            if (shouldContinue && !shouldContinue()) return [];
-            return extract(items,response);
+            return alive()?extract(items,response):[];
           } catch(error) {
-            if (shouldContinue && !shouldContinue()) return [];
+            if(!alive())return [];
             const code=error && error.code || '';
             const transient=['TIMEOUT','UNAVAILABLE'].includes(code) ||
               (!code && /timeout|timed out|超时|Failed to fetch|NetworkError/i.test(error && error.message || ''));
@@ -104,18 +128,19 @@
               return (await readBatch(items.slice(0,middle))).concat(await readBatch(items.slice(middle)));
             }
             return [{course:items[0],error:'第 '+(index+1)+' 批读取失败'+(code?' ['+code+']':'')+'：'+
-              (error && error.message || '未知错误'),batchFailure:true}];
+              (error && error.message || '未知错误'),batchFailure:true,failedCourseIds:items.map(c=>c.id)}];
           }
         }
-        indexed[index]=await readBatch(batch);
-        errors+=indexed[index].filter(row=>row.batchFailure).length;
-        checked+=batch.length;
-        if (onProgress) onProgress({checked,total:source.length,found:indexed.flat().filter(x=>x && x.assignment).length,errors,
-          rows:indexed.flat().filter(Boolean)});
+        const batchRows=await readBatch(batch);
+        if(!alive())return;
+        for(const row of batchRows)indexed.get(row.course.id).push(row);
+        for(const course of batch)pending.delete(course.id);
+        publish();
       }
     }
+    publish();
     await Promise.all(Array.from({length:Math.min(2,batches.length)},()=>worker()));
-    return {rows:indexed.flat().filter(Boolean),checked,total:source.length,errors};
+    return snapshot();
   }
   return {eligible,quickCourses,reviewProgress,extract,scan,BATCH_SIZE};
 }));

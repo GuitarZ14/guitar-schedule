@@ -576,6 +576,23 @@
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
 <link rel="stylesheet" href="./theme-warm.css?v=20261204-studio-v2">
+
+<style>
+.hw-inline-student{border:1px solid var(--line,#ddd);border-radius:10px;margin:0 0 12px;min-width:0;background:var(--card,#fff)}
+.hw-inline-student summary{cursor:pointer;padding:12px;overflow-wrap:anywhere}
+.hw-inline-student summary span{display:inline-block;margin-inline-start:9px;font-size:.87em;color:var(--muted,#555)}
+.hw-inline-body,.hw-inline-assignment{padding:12px}.hw-inline-assignment{border-top:1px solid var(--line,#ddd)}
+.hw-inline-head,.hw-inline-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hw-inline-head{justify-content:space-between}.hw-inline-head>div{min-width:0;overflow-wrap:anywhere}
+.hw-inline-task{display:flex;align-items:flex-start;gap:10px;padding:10px 0;min-height:40px;overflow-wrap:anywhere}
+label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;min-width:0}
+.hw-inline-task small,.hw-inline-head small{display:block;margin-top:4px}
+.hw-inline-task input,.hw-inline-all input{appearance:auto;width:18px;height:18px;flex:none;margin:3px 0 0}
+.hw-inline-state{font-size:.85em;flex:none}.hw-inline-controls textarea{max-width:100%}
+.hw-inline-controls label{min-width:0;max-width:100%}.hw-inline-safety,.hw-inline-feedback{overflow-wrap:anywhere}
+.hw-inline-safety{width:100%;font-size:.88em;margin:0;color:var(--muted,#555)}
+.hw-inline-feedback:empty{display:none}
+</style>
 </head>
 <body>
 <div id="toast"></div>
@@ -3554,7 +3571,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '2026-12-05-course-field-merge-v1';
+const APP_VERSION = '20261206-homework-inline-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
@@ -3602,8 +3619,9 @@ if ('serviceWorker' in navigator) {
 <script src="./teaching-homework-model.js?v=20261112-v1"></script>
 <script src="./teaching-homework-editor.js?v=20261121-empty-homework-title-v1"></script>
 <script src="./teaching-course-workspace.js?v=20261122-dedup-cancelled-v1"></script>
-<script src="./teaching-homework-index.js?v=20261118-batch-recovery-v1"></script>
-<script src="./teaching-homework.js?v=20261115-parity-v1"></script>
+<script src="./teaching-homework-index.js?v=20261206-homework-inline-v1"></script>
+<script src="./teaching-homework-inline.js?v=20261206-homework-inline-v1"></script>
+<script src="./teaching-homework.js?v=20261206-homework-inline-v1"></script>
 <script src="./theme-swiss.js?v=20261122-dedup-cancelled-v1"></script>
 </body>
 </html>

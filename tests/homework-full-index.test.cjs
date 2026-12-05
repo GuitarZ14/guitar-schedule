@@ -68,14 +68,17 @@ test('page now scans all assignments and PWA assets have a fresh version',()=>{
  const index=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const cache=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
  assert(html.includes('TeachingHomeworkIndex.scan(source'));
- assert(html.includes('正在检查全部课程'));
- assert(html.includes('部分课程未能读取'));
+ assert(html.includes('仍在核对课程'));
+ assert(html.includes('部分课程未读取'));
  assert(!html.includes('courses.slice(page * 28'));
- assert(index.includes('./teaching-homework-index.js?v=20261118-batch-recovery-v1'));
+ for(const asset of ['teaching-homework-index.js','teaching-homework-inline.js','teaching-homework.js']) {
+   const needle='./'+asset+'?v=20261206-homework-inline-v1';
+   assert(index.includes(needle) && cache.includes(needle), 'fresh HTML and cache should agree for '+asset);
+ }
  const activeTheme=index.match(/href="(\.\/theme-warm\.css\?v=[^"]+)"/)?.[1];
  assert(activeTheme, 'the active theme must have a versioned URL');
  assert(cache.includes("'"+activeTheme+"'"), 'the active versioned theme must be precached');
- assert.match(cache,/const CACHE = 'guitar-wb-v\d+-studio-theme-v\d+';/);
+ assert.match(cache,/const CACHE = 'guitar-wb-20261206-homework-inline-v1';/);
 });
 test('swiss stage 2: week grid rows, student table scroll, modal single column',()=>{
  const theme=fs.readFileSync(path.join(__dirname,'../theme-warm.css'),'utf8');
