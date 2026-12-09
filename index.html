@@ -572,7 +572,7 @@
     display:inline-block;
   }
 </style>
-<link rel="stylesheet" href="./workspace.css?v=20261209-lesson-recap-3">
+<link rel="stylesheet" href="./workspace.css?v=20261209-lesson-recap-4">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
 <link rel="stylesheet" href="./theme-warm.css?v=20261204-studio-v2">
@@ -1796,13 +1796,15 @@ function createLessonShareImage(r){
   const names=wrapLessonText(ctx,r.name,664), nameStack=names.length*34;
   const d=parseYMD(r.date), meta=(d.getMonth()+1)+' 月 '+d.getDate()+' 日 · 周'+'日一二三四五六'[d.getDay()]+'  '+r.time;
   const split=lessonShareSections(r.homework,r.date);
+  set(16,700);
+  const tempoColumnWidth=Math.ceil(Math.max(126,...split.flatMap(block=>block.rows.filter(row=>row.tempo).map(row=>ctx.measureText(row.tempo).width+28))));
   const blocks=(split.length?split:[{date:'',weekday:'',rows:[{hand:'',text:'尚未填写作业总结',tempo:''}]}]).map(block=>{
     const rows=block.rows.map(row=>{
       const x=block.date?(row.hand?260:199):(row.hand?136:70);
       set(21); const width=690-x;
       const lines=wrapLessonText(ctx,row.text,width);
       set(16,700);
-      const tempoWidth=row.tempo?Math.max(112,ctx.measureText(row.tempo).width+24):0;
+      const tempoWidth=row.tempo?tempoColumnWidth:0;
       set(21);
       // Keep an explicit tempo range on the same row when there is room.
       const inline=tempoWidth&&lines.length===1&&ctx.measureText(lines[0]).width+tempoWidth+16<=width;
@@ -1846,9 +1848,19 @@ function createLessonShareImage(r){
       if(row.hand) text(row.hand,block.date?199:70,baseline,20,C.green,700);
       row.lines.forEach((ln,j)=>text(ln,row.x,baseline+j*30,21));
       if(row.tempo){
-        const bx=row.inline?690-row.tempoWidth:row.x, by=row.inline?baseline-26:baseline+(row.lines.length-1)*30+10;
-        rounded(bx,by,row.tempoWidth,33,C.pale,null,9);
-        text(row.tempo,bx+12,by+23,16,C.green,700);
+        const badgeHeight=33;
+        set(21);
+        const lineMetrics=ctx.measureText(row.lines[0]||'练习');
+        const rowCenter=baseline+((lineMetrics.actualBoundingBoxDescent||0)-(lineMetrics.actualBoundingBoxAscent||16))/2;
+        const bx=row.inline?690-row.tempoWidth:row.x;
+        const by=row.inline?rowCenter-badgeHeight/2:baseline+(row.lines.length-1)*30+10;
+        rounded(bx,by,row.tempoWidth,badgeHeight,C.pale,null,9);
+        set(16,700);
+        const tempoMetrics=ctx.measureText(row.tempo);
+        const centerY=by+badgeHeight/2+((tempoMetrics.actualBoundingBoxAscent||12)-(tempoMetrics.actualBoundingBoxDescent||0))/2;
+        ctx.save();ctx.textAlign='center';
+        text(row.tempo,bx+row.tempoWidth/2,centerY,16,C.green,700);
+        ctx.restore();
       }
       rowY+=row.height;
       if(i<block.rows.length-1) rule(block.date?199:70,690,rowY);
@@ -3672,7 +3684,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261209-lesson-recap-3';
+const APP_VERSION = '20261209-lesson-recap-4';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
