@@ -41,6 +41,12 @@ const fs=require('node:fs/promises');
    const visible=await p.locator('#lessonShareSave').evaluate(x=>x.getBoundingClientRect().bottom<=innerHeight);
    assert(visible,'save link must be visible without scrolling');
    const original=await p.locator('#lessonShareImage').getAttribute('src');
+   const topPixel=await p.locator('#lessonShareImage').evaluate(img=>{
+    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+    const ctx=canvas.getContext('2d');ctx.drawImage(img,5,5,1,1,0,0,1,1);
+    return Array.from(ctx.getImageData(0,0,1,1).data);
+   });
+   assert.deepEqual(topPixel,[248,250,247,255],'top is the paper background, not a colored stripe');
    const ready=p.waitForEvent('download');
    await p.locator('#lessonShareSave').click();
    const download=await ready;
