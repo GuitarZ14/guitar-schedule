@@ -1,92 +1,69 @@
 'use strict';
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-
-(async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    headless: true,
-  });
-  try {
-    for (const width of [1440, 390]) {
-      const page = await browser.newPage({ viewport: { width, height: 940 }, serviceWorkers: 'block' });
-      await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:8769/') ? route.continue() : route.abort());
-      await page.goto('http://127.0.0.1:8769/');
-      await page.evaluate(() => {
-        document.body.innerHTML = '<main class="hw-detail" id="test"></main>';
-        window.modelCalls = [];
-        window.cloudWrites = [];
-        window.TeachingDesktopHomework.scope = async () => 'teacher-test';
-        window.TeachingDesktopHomework.request = async (input, scope) => {
-          if (input.action === 'teacherCoursePlan') return { plan: null };
-          if (input.action === 'generateHomeworkDraft') {
-            modelCalls.push({ input, scope });
-            return new Promise(resolve => {
-              window.finishGeneration = () => resolve({ workspaceId: 'teacher-test', draft: {
-                title: '主歌换和弦', tasks: [{ contentText: '保持拍点循环换和弦', acceptanceCriteria: '不看提示也能保持拍点' }],
-              } });
-            });
-          }
-          if (input.action === 'saveMixedDraft' || input.action === 'publishMixed') {
-            cloudWrites.push(input);
-            return { revision: cloudWrites.length };
-          }
-          throw Error('Unexpected operation ' + input.action);
+const { chromium }=require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+  try{
+    for(const width of [1440,390]){
+      const p=await browser.newPage({viewport:{width,height:940},serviceWorkers:'block'});
+      await p.route('**/*',r=>r.request().method()==='GET'&&r.request().url().startsWith('http://127.0.0.1:8769/')?r.continue():r.abort());
+      await p.goto('http://127.0.0.1:8769/');
+      await p.evaluate(()=>{
+        document.body.innerHTML='<main class="hw-detail" id="test"></main>';
+        window.calls=[];window.TeachingDesktopHomework.scope=async()=> 'test';
+        window.TeachingDesktopHomework.request=async data=>{
+          calls.push(data);
+          if(data.action==='teacherCoursePlan')return {plan:null};
+          if(data.action==='saveMixedDraft'||data.action==='publishMixed')return {revision:1};
+          throw Error(data.action);
         };
-        window.openCourse = id => TeachingHomeworkEditor.openEditor(document.querySelector('#test'), {
-          id, studentId: 'student-test', studentName: '模拟学员', date: '2026-11-18', instrument: 'guitar',
-          lessonContent: '练习主歌换和弦', focus: '换和弦漏拍', note: '教师私人备注',
-        }, null, () => {});
+        window.openCourse=id=>TeachingHomeworkEditor.openEditor(document.querySelector('#test'),{id,studentId:'test-student',studentName:'模拟学员',date:'2026-12-09',instrument:'guitar'},null,()=>{});
       });
-      await page.evaluate(() => openCourse('course-1'));
-      const button = page.locator('[data-generate-homework]');
-      const generate = async () => {
-        await page.evaluate(() => { window.finishGeneration = null; });
-        await button.click();
-        await page.waitForFunction(() => Boolean(window.finishGeneration));
+      await p.evaluate(()=>openCourse('fixture'));
+      const button=p.getByRole('button',{name:'上传课后反馈图'});
+      assert.equal(await button.count(),1);
+      const picker=p.locator('input[type=file][accept^="image/"]');
+      if(process.env.PRIVATE_TEST_RECAP && width===1440){
+        await picker.setInputFiles(process.env.PRIVATE_TEST_RECAP);
+        await p.waitForFunction(()=> Array.from(document.querySelectorAll('[role=status]')).some(n=>/已填入本机草稿|没能完整识别|不够清晰|超时|识别组件|失败/.test(n.textContent)),null,{timeout:110000});
+        const task=await p.locator('[data-task=contentText]').evaluateAll(xs=>xs.map(x=>x.value));
+        const focus=await p.locator('[name=notes]').inputValue();
+        assert.equal(task.length,4);
+        assert.deepEqual(task,['前奏 / 间奏','主歌一','主歌二','指板探索']);
+        const criteria=await p.locator('[data-task=acceptanceCriteria]').evaluateAll(xs=>xs.map(x=>x.value));
+        assert.deepEqual(criteria,['边弹边唱唱名','先弹准附点，再弹唱','护住琴弦，只练右手','全关全对，再提速']);
+        assert.match(focus,/主歌一：附点八分/);
+        assert.match(focus,/主歌二：左手护弦/);
+        assert.deepEqual(await p.evaluate(()=>calls.map(r=>r.action)),['teacherCoursePlan']);
+        await p.evaluate(()=>openCourse('safe'));
+      }
+      await p.evaluate(()=>{window.TeachingHomeworkImage.recognize=async()=>new Promise(resolve=>{window.finish=()=>resolve({title:'本周作业',focus:'重点',tasks:[{contentText:'前奏',acceptanceCriteria:'拍点稳定'},{contentText:'主歌',acceptanceCriteria:'不漏拍'}]});});});
+      const load=async()=>{
+        await p.evaluate(()=>{window.finish=null;});
+        await picker.setInputFiles({name:'fake.png',mimeType:'image/png',buffer:Buffer.from('mock')});
+        await p.waitForFunction(()=>Boolean(window.finish));
       };
-      await generate();
-      await page.evaluate(() => finishGeneration());
-      await page.locator('[data-message]').filter({ hasText: '已生成本机草稿' }).waitFor();
-      assert.equal(await page.locator('[name=title]').inputValue(), '主歌换和弦');
-      assert.equal(await page.locator('[data-task=acceptanceCriteria]').inputValue(), '不看提示也能保持拍点');
-      assert.deepEqual(await page.evaluate(() => modelCalls[0]), {
-        input: { action: 'generateHomeworkDraft', courseId: 'course-1', studentId: 'student-test',
-          lessonContent: '练习主歌换和弦', focus: '换和弦漏拍' },
-        scope: 'teacher-test',
-      });
-      assert.deepEqual(await page.evaluate(() => cloudWrites), []);
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      if (width === 1440 && process.env.SCREENSHOT_DIR && fs.existsSync(process.env.SCREENSHOT_DIR))
-        await page.screenshot({ path: process.env.SCREENSHOT_DIR + '/工作台作业草稿.png' });
-
-      await page.locator('[data-task=acceptanceCriteria]').fill('教师确认：独立换和弦时不漏拍');
-      await page.evaluate(() => openCourse('course-1'));
-      assert.equal(await page.locator('[data-task=acceptanceCriteria]').inputValue(), '教师确认：独立换和弦时不漏拍');
-      await button.click();
-      await page.getByText('已有作业草稿，请继续编辑原草稿').waitFor();
-      assert.equal(await page.evaluate(() => modelCalls.length), 1);
-      await page.locator('[data-save]').click();
-      await page.waitForFunction(() => cloudWrites.length === 1);
-      assert.deepEqual(await page.evaluate(() => cloudWrites.map(row => row.action)), ['saveMixedDraft']);
-
-      await page.evaluate(() => openCourse('course-2'));
-      await generate();
-      await page.locator('[data-task=contentText]').fill('教师手动填写');
-      await page.evaluate(() => finishGeneration());
-      await page.getByText('作业表单已修改，已保留当前内容').waitFor();
-      assert.equal(await page.locator('[data-task=contentText]').inputValue(), '教师手动填写');
-
-      await page.evaluate(() => openCourse('course-3'));
-      await generate();
-      await page.evaluate(() => openCourse('course-4'));
-      await page.evaluate(() => finishGeneration());
-      assert.equal(await page.locator('[data-task=contentText]').inputValue(), '');
-      await page.close();
-      console.log(width + 'px PASS: generation, local edits, explicit save, and stale response isolation');
+      await load();await p.evaluate(()=>finish());
+      await p.locator('[data-message]').filter({hasText:'已填入本机草稿'}).waitFor();
+      assert.equal(await p.locator('[name=title]').inputValue(),'本周作业');
+      assert.equal(await p.locator('[name=notes]').inputValue(),'课堂重点\n重点');
+      assert.deepEqual(await p.locator('[data-task=contentText]').evaluateAll(xs=>xs.map(x=>x.value)),['前奏','主歌']);
+      await button.click();await p.getByText('已有作业草稿，请继续编辑原草稿。',{exact:true}).waitFor();
+      await p.locator('[data-save]').click();
+      await p.waitForFunction(()=>calls.some(r=>r.action==='saveMixedDraft'));
+      const saves=await p.evaluate(()=>calls.filter(r=>r.action==='saveMixedDraft'||r.action==='publishMixed'));
+      assert.deepEqual(saves.map(r=>r.action),['saveMixedDraft']);
+      assert.equal(saves[0].assignment.notes,'课堂重点\n重点');
+      assert(saves[0].assignment.tasks.length===2);
+      await p.evaluate(()=>openCourse('changed'));await load();
+      await p.locator('[name=title]').fill('手写作业');await p.evaluate(()=>finish());
+      await p.getByText('作业表单已修改，已保留当前内容。',{exact:true}).waitFor();
+      assert.equal(await p.locator('[name=title]').inputValue(),'手写作业');
+      await p.evaluate(()=>openCourse('left'));await load();
+      await p.evaluate(()=>openCourse('other'));await p.evaluate(()=>finish());
+      assert.equal(await p.locator('[name=title]').inputValue(),'');
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.close();console.log(width+'px PASS');
     }
-  } finally {
-    await browser.close();
-  }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

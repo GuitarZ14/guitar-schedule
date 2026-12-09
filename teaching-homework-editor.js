@@ -62,54 +62,43 @@
           const button=document.createElement('button');
           button.type='button';
           button.dataset.generateHomework='';
-          button.textContent='根据课堂记录生成作业草稿';
+          button.textContent='上传课后反馈图';
+          const picker=document.createElement('input');
+          picker.type='file';picker.accept='image/png,image/jpeg,image/webp';picker.hidden=true;
           const status=document.createElement('p');
-          status.setAttribute('role','status');
-          status.hidden=true;
+          status.setAttribute('role','status');status.hidden=true;
           const report=text=>{status.textContent=text;status.hidden=false;};
-          const form=root.querySelector('.hw-form');
-          form.before(button,status);
-          button.onclick=async()=>{
+          root.querySelector('.hw-form').before(button,picker,status);
+          const current=()=>root.isConnected && root.contains(button) && !root.closest('[hidden]');
+          const editable=()=>!staleDraft&&!courseHasDraft&&plainState()&&!localStorage.getItem(draftKey);
+          button.onclick=()=>{
             if(generating)return;
-            const current=()=>root.isConnected && root.contains(button) && !root.closest('[hidden]');
-            generating=true;
-            button.disabled=true;
+            collect();
+            if(!editable()){report('已有作业草稿，请继续编辑原草稿。');return;}
+            picker.value='';picker.click();
+          };
+          picker.onchange=async()=>{
+            const file=picker.files?.[0];picker.value='';
+            if(!file||generating||!current())return;
+            generating=true;button.disabled=true;
             try{
               collect();
-              if(staleDraft||courseHasDraft||!plainState()||localStorage.getItem(draftKey))
-                throw new Error('已有作业草稿，请继续编辑原草稿');
-              const lessonContent=String(course.lessonContent||'').trim(),focus=String(course.focus||'').trim();
-              if(!lessonContent&&!focus)throw new Error('请先在课表填写课堂记录并完成同步');
+              if(!editable())throw Error('已有作业草稿，请继续编辑原草稿。');
               const before=JSON.stringify(state);
-              if(await writer.pending(course.id))throw new Error('本课有待确认的作业操作，请先核对');
+              report('正在本机识别反馈图…');
+              const draft=await window.TeachingHomeworkImage.recognize(file,event=>{
+                if(current()&&event.status==='recognizing text')report('正在本机识别 '+Math.round(event.progress*100)+'%');
+              });
               if(!current())return;
               collect();
-              if(before!==JSON.stringify(state)||localStorage.getItem(draftKey))
-                throw new Error('作业表单已修改，已保留当前内容');
-              report('正在根据课堂记录生成草稿…');
-              const result=await api.request({action:'generateHomeworkDraft',courseId:course.id,studentId:course.studentId,lessonContent,focus},scope);
-              if(!current())return;
-              collect();
-              if(before!==JSON.stringify(state)||localStorage.getItem(draftKey))
-                throw new Error('作业表单已修改，已保留当前内容');
-              const draft=result && result.draft;
-              const filled=(value,max)=>typeof value==='string' && value.trim() && value.length<=max;
-              if(result?.workspaceId!==scope || !filled(draft?.title,60) || !Array.isArray(draft.tasks) ||
-                 !draft.tasks.length || draft.tasks.length>3 ||
-                 draft.tasks.some(item=>!filled(item?.contentText,1000)||!filled(item?.acceptanceCriteria,1500)))
-                throw new Error('生成结果不完整，请核对课堂记录');
-              state.form.title=draft.title.trim();
-              state.tasks=draft.tasks.map(item=>({...model.emptyTask(crypto.randomUUID()),
-                contentText:item.contentText.trim(),acceptanceCriteria:item.acceptanceCriteria.trim()}));
-              draftWarning='已生成本机草稿，请核对练习内容和验收标准后再发布。';
-              paint();
-              saveLocal();
-            }catch(error){
-              if(current())report(error.code==='TIMEOUT'?'生成等待超时，请稍后手动重试。':error.message);
-            }finally{
-              generating=false;
-              if(current())button.disabled=false;
-            }
+              if(before!==JSON.stringify(state)||!editable())throw Error('作业表单已修改，已保留当前内容。');
+              state.form.title=draft.title;
+              state.form.notes=draft.focus?'课堂重点\n'+draft.focus:'';
+              state.tasks=draft.tasks.map(item=>({...model.emptyTask(crypto.randomUUID()),...item}));
+              draftWarning='已填入本机草稿。请核对识别结果，补齐验收标准后再发布。'+(draft.focus?'课堂重点已填到「更多设置 → 教师要求」。':'未识别到课堂重点。');
+              paint();saveLocal();
+            }catch(error){if(current())report(error.message||'无法识别反馈图，请手动填写。');}
+            finally{generating=false;if(current())button.disabled=false;}
           };
         }
         root.querySelector('[data-add]').onclick=()=>{collect();if(state.mode!=='staged')return message.textContent='仅阶段作业可添加多个任务';if(state.tasks.length>=100)return message.textContent='最多 100 项任务';state.tasks.push(model.emptyTask(crypto.randomUUID()));saveLocal();paint();};
