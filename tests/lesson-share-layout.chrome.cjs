@@ -36,6 +36,7 @@ const fs=require('node:fs/promises');
    assert.equal(result.roll[0].weekday,'周六');
    assert.deepEqual(result.captured.slice(-5),['上课重点','1','左手姿势以及按弦细节调整','2','右手节奏讲解']);
    assert(!result.captured.includes('不应出图'));
+   assert.equal(result.captured[0],'张老师吉他课');
    await p.waitForFunction(()=>document.querySelector('#lessonShareImage').naturalWidth===1520);
    const visible=await p.locator('#lessonShareSave').evaluate(x=>x.getBoundingClientRect().bottom<=innerHeight);
    assert(visible,'save link must be visible without scrolling');
