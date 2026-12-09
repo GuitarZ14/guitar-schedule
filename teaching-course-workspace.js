@@ -142,14 +142,25 @@
     if(c.isTrial||!c.studentId||c.status==='cancelled'||c.status==='absent'){
       host.innerHTML='<div class="cw-empty">当前课程不支持直接布置作业，请确认课程状态和学员绑定。</div>';return;
     }
-    if(!api||!api.ready()){
-      host.innerHTML='<div class="cw-empty"><h4>请先连接 GuitarBuddy</h4><p>当前不读取也不写入云端作业。连接并同步后再次打开此标签。</p><button data-retry>重新检查</button></div>';
-      host.querySelector('[data-retry]').onclick=()=>load();return;
-    }
     const live=()=>generation===token&&activeTab===mode&&currentId===c.id&&!byId('courseModal').hidden;
+    const sameCourse=()=>{
+      const current=courseFor();
+      return current && current.studentId===c.studentId && current.date===c.date &&
+        current.start===c.start && current.end===c.end && current.status===c.status &&
+        current.instrument===c.instrument && courseKind(current)===courseKind(c) && !current.isTrial && !hasUnsavedCourseChanges();
+    };
     try{
+      if(!api)throw Error('作业组件暂未加载，请刷新工作台。');
+      if(!api.ready()){
+        host.textContent='正在核对工作台连接和最新课表…';
+        if(typeof api.prepare!=='function')throw Error('作业组件仍是旧版本，请刷新工作台。');
+        await api.prepare();
+      }
+      if(!live())return;
+      if(!sameCourse())throw Error('课程已变化，请关闭后重新打开这节课。');
       const response=await api.request({action:'teacherCoursePlan',courseId:c.id});
       if(!live())return;
+      if(!sameCourse())throw Error('课程已变化，请关闭后重新打开这节课。');
       if(!response||!Object.prototype.hasOwnProperty.call(response,'plan'))throw Error('未收到完整课程作业状态');
       const plan=response.plan;
       if(plan&&plan.lessonId&&plan.lessonId!==c.id)throw Error('云端作业课程编号不一致');
@@ -193,9 +204,13 @@
         else if(!assignments.length&&autoOpenDraft)host.querySelector('[data-create]').click();
       } else if(published.length)selected(published[0]);
     }catch(error){
-      if(live())host.innerHTML='<section class="cw-empty"><h4>作业读取失败</h4><p>'+esc(error.message||'请稍后重试')+'</p><p>结果尚未核对，不会新建或覆盖作业。</p><button data-retry>重新读取</button></section>';
-      const retry=host.querySelector('[data-retry]');
-      if(retry)retry.onclick=()=>load();
+      if(!live())return;
+      const settings=['NO_CONNECTION','AUTH_REQUIRED'].includes(error?.code);
+      host.innerHTML='<section class="cw-empty"><h4>暂时无法读取本课作业</h4><p>'+esc(error.message||'请稍后重试')+'</p><p>没有新建、发布或覆盖作业。</p><button type="button" data-retry>重新读取</button>'+
+        (settings?'<button type="button" data-connect>连接设置</button>':'')+'</section>';
+      host.querySelector('[data-retry]').onclick=()=>load();
+      const connect=host.querySelector('[data-connect]');
+      if(connect)connect.onclick=()=>byId('btnTeachingConnect')?.click();
     }
   }
   function navigate(direction){

@@ -163,7 +163,7 @@
         state = { base: remote.data, data: latest.data, versions: remote.versions, revision: remote.revision };
         pendingConflict = null; persist(); emit(api.dirty() ? 'pending' : 'saved');
       },
-      sync() {
+      sync({ readOnly = false } = {}) {
         if (running) return running;
         if (pendingConflict) {
           const conflicts = api.conflicts();
@@ -181,6 +181,9 @@
             const localAtSend = core.clone(state.data);
             const sent = merged.data;
             const ops = core.diff(remote.data, sent, remote.versions);
+            // Opening a homework tab is a read, not permission to push edits
+            // that might have arrived while this pull was in flight.
+            if (readOnly && ops.length) { emit('pending'); return false; }
             if (ops.some(op => ['students','courses'].includes(op.kind) && op.data == null))
               throw new Error('检测到待同步的物理删除记录，已阻止上传。请保留历史并从备份核对');
             const saved = ops.length ? valid(await options.request({ action: 'push', operations: ops })) : remote;

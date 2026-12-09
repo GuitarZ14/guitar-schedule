@@ -69,3 +69,21 @@ test('connected bulk import and clear are blocked, physical delete handlers are 
  assert(html.includes('attendanceHistory'));
  assert(html.includes('已上课会扣减学员课包'));
 });
+
+test('homework preflight never pushes edits that arrive during its read-only pull',async()=>{
+ let finishPull;const calls=[];
+ const client=sync.create({
+  load:()=>({base:structuredClone(baseData),data:structuredClone(baseData),versions:structuredClone(versions),revision:5}),
+  save:()=>{},
+  request:({action})=>{calls.push(action);return new Promise(resolve=>{finishPull=resolve;});}
+ });
+ const refreshing=client.sync({readOnly:true});
+ const draft=client.getData();
+ draft.courses[0].note='模拟：读取进行时保存的笔记';
+ client.write(draft);
+ finishPull(structuredClone(base));
+ assert.equal(await refreshing,false);
+ assert.deepEqual(calls,['pull']);
+ assert.equal(client.dirty(),true);
+ assert.equal(client.getData().courses[0].note,draft.courses[0].note);
+});

@@ -5,7 +5,7 @@
   const CONNECTION = 'gb_teaching_connection';
   const DEFAULT_ENDPOINT = 'https://cloud1-d8g72uobwdbbdb2eb-1452920132.ap-shanghai.app.tcloudbase.com/teaching';
   const CACHE = 'gb_teaching_sync_v1';
-  let client = null, connection = null, flushTimer = null, pollTimer = null, retryTimer = null, retryStreak = 0, conflictOpen = false, lastState = 'disconnected', lastSavedAt = 0;
+  let client = null, connection = null, flushTimer = null, pollTimer = null, retryTimer = null, retryStreak = 0, conflictOpen = false, lastState = 'disconnected', lastSavedAt = 0, lastSyncError = '';
   // CONFLICT（服务端版本已更新）后的补同步：指数退避 + 次数上限，避免两端持续同时编辑时无限 300ms 空转。
   const RETRY_BASE_MS = 300, RETRY_MAX_STREAK = 5;
   function resetRetry() { clearTimeout(retryTimer); retryTimer = null; retryStreak = 0; }
@@ -97,6 +97,7 @@
     button.textContent = connection ? 'GuitarBuddy 连接设置' : '连接 GuitarBuddy';
   }
   function start(initial) {
+    lastSyncError = '';
     balanceStatus('disconnected');
     const config = { ...connection };
     let instance;
@@ -109,6 +110,8 @@
         const labels = { syncing: '正在与教师端同步…', pending: '本地已保存 · 待同步', saved: '教师端与电脑已同步', retry: '检测到新版本，正在重新检查', conflict: '同一记录在两端修改，请处理冲突', error: '同步失败 · 本地修改已保留' };
         status(labels[state] || state);
         if (state === 'saved' || state === 'pending') apply(client.getData());
+        if (state === 'error') lastSyncError = detail?.code || (detail?.name === 'TypeError' ? 'NETWORK' : 'UNKNOWN');
+        else if (state === 'saved') lastSyncError = '';
         balanceStatus(state);
         if (state === 'error') label.textContent += '：' + detail.message;
         if (state === 'retry') scheduleRetry();
@@ -244,26 +247,45 @@
     ready: () => !!connection && !!client && lastState === 'saved' && !client.dirty() && !client.conflicts() && !packageWriter.isBusy(),
     commit: input => packageWriter.commit(input),
   };
+  function homeworkBlocked() {
+    const issue = (code, note) => Object.assign(new Error(note), { code });
+    if (!connection || !client) return issue('NO_CONNECTION', '尚未连接 GuitarBuddy，请在连接设置里核对。');
+    if (navigator.onLine === false) return issue('OFFLINE', '工作台已连接，但当前没有网络。恢复网络后重新读取。');
+    if (client.conflicts()) return issue('SYNC_CONFLICT', '工作台已连接，但存在同步冲突。请处理冲突后重新读取。');
+    if (client.dirty()) return issue('SYNC_PENDING', '工作台已连接，但有本地修改尚未同步。同步完成后再读取。');
+    if (lastState === 'error') {
+      if (['FORBIDDEN','UNAUTHORIZED','INVALID_TOKEN','TOKEN_EXPIRED','AUTH_REQUIRED'].includes(lastSyncError))
+        return issue('AUTH_REQUIRED', '云端没有接受当前教师连接，请在连接设置核对口令。');
+      if (['TIMEOUT','NETWORK'].includes(lastSyncError))
+        return issue(lastSyncError, '工作台已连接，但这次云端响应超时或网络失败。');
+      return issue('SYNC_ERROR', '工作台已连接，但读取最新课表失败。可重新读取。');
+    }
+    return issue('SYNC_NOT_READY', '工作台已连接，尚未完成同步，请稍后重新读取。');
+  }
   window.TeachingDesktopHomework = {
     ready: () => !!connection && !!client && lastState === 'saved' && Date.now()-lastSavedAt>=0 && Date.now()-lastSavedAt<=60000 && navigator.onLine!==false && !client.dirty() && !client.conflicts(),
+    async prepare() {
+      if (this.ready()) return;
+      if (!connection || !client || navigator.onLine === false || client.dirty() || client.conflicts())
+        throw homeworkBlocked();
+      const selected = connection, selectedClient = client;
+      await selectedClient.sync({ readOnly: true });
+      if (selected !== connection || selectedClient !== client)
+        throw Object.assign(new Error('教师连接已变化，请重新核对课程。'), { code: 'CONNECTION_CHANGED' });
+      if (!this.ready()) throw homeworkBlocked();
+    },
     async scope() {
-      if (!this.ready()) throw new Error('请先连接 GuitarBuddy 并完成同步');
+      if (!this.ready()) throw homeworkBlocked();
       const selected = connection;
       const result = await request({ action: 'status' }, selected);
       if (selected !== connection || !result.workspaceId || !result.authorized) throw new Error('教师连接已变化，请重新连接');
       return result.workspaceId;
     },
     async request(input, expectedWorkspaceId) {
-      // A background pull temporarily reports syncing. Wait for that pull rather
-      // than rejecting queued read batches; keep the same connection and gates.
-      const beforeSync = connection;
-      if (input && input.action === 'teacherCoursePlans' && !this.ready() &&
-          client && connection && !client.dirty() && !client.conflicts() &&
-          (lastState === 'syncing' || lastState === 'saved')) {
-        await flush();
-        if (connection !== beforeSync) throw new Error('教师连接已变化，请重新核对结果');
-      }
-      if (!this.ready()) throw new Error('请先连接 GuitarBuddy 并完成同步');
+      // Plan reads may refresh stale state on demand. Drafts, publishing and
+      // assessment retain the same fresh-sync guard and never auto-retry.
+      if (!this.ready() && ['teacherCoursePlan','teacherCoursePlans'].includes(input?.action)) await this.prepare();
+      if (!this.ready()) throw homeworkBlocked();
       if (!input || !['generateHomeworkDraft', 'teacherCoursePlan', 'teacherCoursePlans', 'teacherSheetCatalog', 'teacherPracticeState', 'teacherBindingInfo', 'teacherKnowledgeCatalog', 'teacherSheetInteractiveEntry', 'saveMixedDraft', 'publishMixed', 'reviewMixed', 'assessMixed', 'renameMixed', 'editMixedTask', 'revokeMixed', 'updateMixedAssessment', 'deleteMixedAssessment', 'withdrawMixed', 'linkMixedKnowledge', 'saveLegacyCandidate', 'publishLegacyCandidate'].includes(input.action)) throw new Error('该作业操作暂未开放');
       const selected=connection, controller=new AbortController();
       const timer=setTimeout(()=>controller.abort(),input.action==='generateHomeworkDraft'?60000:15000);
