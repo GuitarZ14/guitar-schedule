@@ -1,0 +1,54 @@
+'use strict';
+const {spawn}=require('node:child_process');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+(async()=>{
+ const port=8799, src='http://127.0.0.1:'+port+'/';
+ const server=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1'],{cwd:require('node:path').resolve(__dirname,'..'),stdio:'ignore'});
+ let browser;
+ try{
+  for(let i=0;i<40;i++){try{if((await fetch(src)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
+  for(const width of [1440,390]){
+   const p=await browser.newPage({viewport:{width,height:800},acceptDownloads:true,serviceWorkers:'block'});
+   await p.route('**/*',route=>route.request().url().startsWith(src)?route.continue():route.abort());
+   await p.addInitScript(()=>Object.defineProperty(window,'showSaveFilePicker',{value:undefined,configurable:true}));
+   await p.goto(src,{waitUntil:'domcontentloaded'});
+   const result=await p.evaluate(()=>{
+    const homework='12.10：\n1️⃣左手：2、3指上下行练习，20bpm–40bpm\n2️⃣右手：2、3弦交替拨弦\n12.11:\n①左手：3、4指上下行练习，20–40 BPM\n②右手：3、4弦交替拨弦\n12.12:\n1、左手：1、2、3、4指上下行组合练习，30bpm–40bpm\n2、右手：4、5弦交替拨弦';
+    students.push({id:'preview-student',name:'示例学员'});
+    courses.push({id:'preview-test',studentId:'preview-student',courseType:'regular',date:'2026-12-09',start:'17:50',end:'18:40',status:'done',homework,lessonContent:'1、左手姿势以及按弦细节调整\n2、右手节奏讲解',note:'不应出图'});
+    const scope=lessonShareSections(homework,'2026-12-09');
+    const fallback=lessonShareSections('先复习。\n3.35: 这不是日期\n再练八小节','2026-12-09');
+    const roll=lessonShareSections('1月2日：前八小节','2026-12-30');
+    const captured=[];
+    const original=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(t,...args){captured.push(String(t));return original.call(this,t,...args);};
+    openLessonShare('preview-test',true);
+    CanvasRenderingContext2D.prototype.fillText=original;
+    return {scope,fallback,roll,captured};
+   });
+   assert.deepEqual(result.scope.map(x=>x.date),['12.10','12.11','12.12']);
+   assert.deepEqual(result.scope.map(x=>x.rows.map(y=>y.hand)),[['左手','右手'],['左手','右手'],['左手','右手']]);
+   assert.deepEqual(result.scope.flatMap(x=>x.rows.map(y=>y.tempo)).filter(Boolean),['20–40 BPM','20–40 BPM','30–40 BPM']);
+   assert.equal(result.fallback[0].rows[1].text,'3.35: 这不是日期');
+   assert.equal(result.roll[0].weekday,'周六');
+   assert.deepEqual(result.captured.slice(-5),['上课重点','1','左手姿势以及按弦细节调整','2','右手节奏讲解']);
+   assert(!result.captured.includes('不应出图'));
+   await p.waitForFunction(()=>document.querySelector('#lessonShareImage').naturalWidth===1520);
+   const visible=await p.locator('#lessonShareSave').evaluate(x=>x.getBoundingClientRect().bottom<=innerHeight);
+   assert(visible,'save link must be visible without scrolling');
+   const original=await p.locator('#lessonShareImage').getAttribute('src');
+   const ready=p.waitForEvent('download');
+   await p.locator('#lessonShareSave').click();
+   const download=await ready;
+   assert.match(download.suggestedFilename(),/作业总结\.png$/);
+   const data=await fs.readFile(await download.path());
+   assert(data.equals(Buffer.from(original.split(',')[1],'base64')),'preview and downloaded PNG must be byte-identical');
+   if(width===1440&&process.env.LESSON_RECAP_TEST_OUTPUT)await fs.writeFile(process.env.LESSON_RECAP_TEST_OUTPUT,data);
+   await p.close();
+   console.log('PASS',width,'px structured share, numbering, visible controls, identical export');
+  }
+ }finally{if(browser)await browser.close();server.kill('SIGTERM');}
+})().catch(e=>{console.error(e);process.exitCode=1;});

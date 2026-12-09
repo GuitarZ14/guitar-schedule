@@ -503,3 +503,6 @@ button:disabled:hover{transform:none;box-shadow:none;}
   .tf-subs{gap:32px;margin-top:28px;}
   .tf-sub-n{font-size:24px;}
 }
+.lesson-share-sheet{display:flex;flex-direction:column;min-height:0;}
+.lesson-share-sheet .lesson-preview-body{min-height:0;overflow:auto;overscroll-behavior:contain;}
+.lesson-share-sheet .lesson-actions{flex:none;margin-top:12px;}

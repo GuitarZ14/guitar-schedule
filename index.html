@@ -572,7 +572,7 @@
     display:inline-block;
   }
 </style>
-<link rel="stylesheet" href="./workspace.css?v=20261122-swiss-stage1">
+<link rel="stylesheet" href="./workspace.css?v=20261209-lesson-recap-1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
 <link rel="stylesheet" href="./theme-warm.css?v=20261204-studio-v2">
@@ -862,11 +862,13 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
   </form>
 </div>
 <div class="modal" id="lessonShareModal" hidden>
-  <div class="sheet lesson-sheet" role="dialog" aria-modal="true" aria-labelledby="lessonShareTitle">
+  <div class="sheet lesson-sheet lesson-share-sheet" role="dialog" aria-modal="true" aria-labelledby="lessonShareTitle">
     <button type="button" class="modal-x" data-close="lessonShareModal" aria-label="关闭">×</button>
     <h3 id="lessonShareTitle">分享预览</h3>
+    <div class="lesson-preview-body">
     <img id="lessonShareImage" class="lesson-share-image" alt="课程与作业反馈图">
     <p class="lesson-sub">点击保存图片；如果没有开始下载，请右键图片选择「图片另存为」，手机可长按图片保存。</p>
+    </div>
     <div class="lesson-actions"><button type="button" id="lessonShareBack">返回详情</button><a id="lessonShareSave" class="lesson-save">保存图片</a></div>
   </div>
 </div>
@@ -1739,33 +1741,133 @@ function wrapLessonText(ctx,text,width){
   });
   return lines;
 }
+function lessonShareListText(line){
+  return line.trim().replace(/^(?:(?:[0-9]️?⃣|[①-⑳])\s*|(?:\d{1,2}[、.)）．]|[-•·])\s+(?=\S)|\d{1,2}、\s*(?=\S))/u,'');
+}
+function lessonShareSections(homework,lessonDate){
+  const sections=[];
+  let current=null;
+  const fullDate=/^(?:(\d{4})[-/.年])?(\d{1,2})[./月-](\d{1,2})(?:日)?(?:\s*[:：]\s*(.*)|\s*)$/;
+  for(const raw of String(homework||'').split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line) continue;
+    const match=fullDate.exec(line);
+    let remaining=line;
+    if(match){
+      const base=parseYMD(lessonDate);
+      const m=Number(match[2]), day=Number(match[3]);
+      let year=match[1]?Number(match[1]):base.getFullYear();
+      if(!match[1]&&base.getMonth()===11&&m===1) year++;
+      const date=new Date(year,m-1,day);
+      if(m===date.getMonth()+1&&day===date.getDate()){
+        current={date:m+'.'+String(day).padStart(2,'0'),weekday:'周'+'日一二三四五六'[date.getDay()],rows:[]};
+        sections.push(current);
+        if(!match[4]) continue;
+        remaining=match[4];
+      }
+    }
+    const body=lessonShareListText(remaining);
+    if(!body) continue;
+    if(!current){current={date:'',weekday:'',rows:[]}; sections.push(current);}
+    const hand=/^(左手|右手)\s*[:：]\s*(.+)$/.exec(body);
+    const tempo=/[，,]\s*(\d{1,3})\s*(?:BPM\s*)?[-–—~～至]\s*(\d{1,3})\s*BPM\s*[。.]?$/i.exec(body);
+    const separate=tempo&&Number(tempo[1])>0&&Number(tempo[2])>=Number(tempo[1]);
+    const content=separate?body.slice(0,tempo.index).trim():body;
+    current.rows.push({hand:hand?hand[1]:'',text:hand?content.replace(/^(左手|右手)\s*[:：]\s*/, ''):content,tempo:separate?tempo[1]+'–'+tempo[2]+' BPM':''});
+  }
+  return sections;
+}
 function createLessonShareImage(r){
   const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-  const font='"PingFang SC","Microsoft YaHei",sans-serif';
-  ctx.font='600 38px '+font;
-  const names=wrapLessonText(ctx,r.name,756);
-  ctx.font='600 38px '+font;
-  const homework=wrapLessonText(ctx,r.homework||'尚未填写作业总结',700);
-  ctx.font='30px '+font;
-  const content=wrapLessonText(ctx,r.content||'尚未填写上课重点',756);
-  const headerHeight=names.length*54+142, homeworkHeight=homework.length*58+128;
-  canvas.width=900; canvas.height=headerHeight+homeworkHeight+content.length*48+200;
-  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle='#000000'; ctx.font='600 38px '+font;
-  names.forEach((line,i)=>ctx.fillText(line,72,90+i*54));
-  const dateY=90+names.length*54;
-  ctx.fillStyle='#6B6B6B'; ctx.font='26px '+font; ctx.fillText(lessonDateLabel(r.date),72,dateY);
-  ctx.fillStyle='#000000'; ctx.font='500 30px '+font; ctx.fillText(r.time,72,dateY+48);
-  const top=headerHeight+30;
-  ctx.fillStyle='#F2F2F2'; ctx.fillRect(44,top,812,homeworkHeight);
-  ctx.fillStyle='#7A5F44'; ctx.font='600 28px '+font; ctx.fillText('作业总结',100,top+55);
-  ctx.font='600 38px '+font;
-  homework.forEach((line,i)=>ctx.fillText(line,100,top+115+i*58));
-  const contentTop=top+homeworkHeight+50;
-  ctx.fillStyle='#E5E5E5'; ctx.fillRect(72,contentTop,756,2);
-  ctx.fillStyle='#3D3D3D'; ctx.font='600 28px '+font; ctx.fillText('上课重点',72,contentTop+58);
-  ctx.fillStyle='#000000'; ctx.font='30px '+font;
-  content.forEach((line,i)=>ctx.fillText(line,72,contentTop+116+i*48));
+  const font='"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif', C={ink:'#223832',green:'#31594D',muted:'#5A7066',pale:'#E8F0EB',line:'#DCE6DF',paper:'#F8FAF7'};
+  const set=(size,weight=400)=>{ ctx.font=weight+' '+size+'px '+font; };
+  const text=(value,x,y,size,color=C.ink,weight=400)=>{
+    set(size,weight); ctx.fillStyle=color; ctx.fillText(value,x,y);
+  };
+  const rounded=(x,y,w,h,color,stroke,rad=16)=>{
+    ctx.beginPath();
+    if(typeof ctx.roundRect==='function') ctx.roundRect(x,y,w,h,rad);
+    else ctx.rect(x,y,w,h);
+    ctx.fillStyle=color; ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+  };
+  const rule=(x1,x2,y)=>{ctx.fillStyle=C.line;ctx.fillRect(x1,y,x2-x1,1);};
+  set(25,700);
+  const names=wrapLessonText(ctx,r.name,664), nameStack=names.length*34;
+  const d=parseYMD(r.date), meta=(d.getMonth()+1)+' 月 '+d.getDate()+' 日 · 周'+'日一二三四五六'[d.getDay()]+'  '+r.time;
+  const split=lessonShareSections(r.homework,r.date);
+  const blocks=(split.length?split:[{date:'',weekday:'',rows:[{hand:'',text:'尚未填写作业总结',tempo:''}]}]).map(block=>{
+    const rows=block.rows.map(row=>{
+      const x=block.date?(row.hand?260:199):(row.hand?136:70);
+      set(21); const width=690-x;
+      const lines=wrapLessonText(ctx,row.text,width);
+      set(16,700);
+      const tempoWidth=row.tempo?Math.max(112,ctx.measureText(row.tempo).width+24):0;
+      set(21);
+      // Keep an explicit tempo range on the same row when there is room.
+      const inline=tempoWidth&&lines.length===1&&ctx.measureText(lines[0]).width+tempoWidth+16<=width;
+      return {...row,x,lines,tempoWidth,inline,height:Math.max(46,lines.length*30+12+(tempoWidth&&!inline?43:0))};
+    });
+    return {...block,rows,height:Math.max(block.date?104:62,rows.reduce((h,row)=>h+row.height,0)+26)};
+  });
+  const points=String(r.content||'').split(/\r?\n/).map(lessonShareListText).filter(Boolean);
+  set(20);
+  const numbered=points.length?points.map(x=>wrapLessonText(ctx,x,570)):[['尚未填写上课重点']];
+  const contentHeight=numbered.reduce((h,ls)=>h+ls.length*29+8,0)+25;
+  const sectionsY=217+nameStack;
+  const contentY=sectionsY+blocks.reduce((h,block)=>h+block.height+16,0)+34;
+  const height=contentY+22+contentHeight+41;
+  const scale=Math.min(2,16000/height);
+  canvas.width=Math.ceil(760*scale);canvas.height=Math.ceil(height*scale);
+  ctx.scale(scale,scale);
+  ctx.fillStyle=C.paper;ctx.fillRect(0,0,760,height);
+  ctx.fillStyle=C.green;ctx.fillRect(0,0,760,11);
+  text('Rainy  /  吉他课',48,60,19,C.green,700);
+  text('课后练习',46,125,51,C.ink,700);
+  names.forEach((name,i)=>text(name,48,170+i*34,25,C.ink,700));
+  set(25,700);
+  const metaX=Math.max(154,48+ctx.measureText(names[0]||'').width+22);
+  set(19);
+  const metaInline=names.length===1&&metaX+ctx.measureText(meta).width<=712;
+  text(meta,metaInline?metaX:48,metaInline?170:170+nameStack,19,C.muted);
+  rule(48,712,metaInline?206:180+nameStack);
+  text(blocks.some(block=>block.date)?'每日作业':'作业总结',48,sectionsY-15,29,C.ink,700);
+  let y=sectionsY;
+  for(const block of blocks){
+    rounded(48,y,664,block.height,'#fff',C.line,19);
+    if(block.date){
+      rounded(49,y+1,126,block.height-2,C.pale,null,18);
+      ctx.fillStyle=C.pale;ctx.fillRect(153,y+1,22,block.height-2);
+      text(block.date,72,y+Math.round(block.height/2)-5,30,C.green,700);
+      text(block.weekday,73,y+Math.round(block.height/2)+25,17,C.muted);
+    }
+    let rowY=y+13;
+    for(const [i,row] of block.rows.entries()){
+      const baseline=rowY+29;
+      if(row.hand) text(row.hand,block.date?199:70,baseline,20,C.green,700);
+      row.lines.forEach((ln,j)=>text(ln,row.x,baseline+j*30,21));
+      if(row.tempo){
+        const bx=row.inline?690-row.tempoWidth:row.x, by=row.inline?baseline-26:baseline+(row.lines.length-1)*30+10;
+        rounded(bx,by,row.tempoWidth,33,C.pale,null,9);
+        text(row.tempo,bx+12,by+23,16,C.green,700);
+      }
+      rowY+=row.height;
+      if(i<block.rows.length-1) rule(block.date?199:70,690,rowY);
+    }
+    y+=block.height+16;
+  }
+  text('上课重点',48,contentY,28,C.ink,700);
+  rounded(48,contentY+21,664,contentHeight,'#EAF1EC',null,16);
+  let py=contentY+54;
+  for(const [i,lines] of numbered.entries()){
+    if(points.length){
+      const x=82;
+      rounded(x-15,py-20,30,28,C.green,null,13);
+      ctx.textAlign='center'; text(String(i+1),x,py,14,'#fff',700);ctx.textAlign='start';
+    }
+    lines.forEach((ln,j)=>text(ln,points.length?108:72,py+j*29,20));
+    py+=lines.length*29+8;
+  }
   return canvas.toDataURL('image/png');
 }
 let lessonShareDownloadUrl='';
@@ -3571,7 +3673,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261206-homework-inline-v1';
+const APP_VERSION = '20261209-lesson-recap-1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
