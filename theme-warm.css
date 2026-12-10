@@ -1,17 +1,17 @@
 /* ============================================================================
-   Studio Slate · 石墨灰 × 松柏青
-   Neutral surfaces, accessible status colors and compact, contained highlights.
+   Warm Paper · 暖米白 × 深棕
+   Warm paper surfaces; blue, green and rose retain their status meanings.
    Presentation only; layout, record IDs, course data and interactions are unchanged.
    ========================================================================== */
 /* ---------- 1. 设计令牌 ---------- */
 :root{
-  --paper:#F5F7F6; --paper-2:#F0F3F2;
-  --surface:#FFFFFF; --tint:#EAF0EE; --tint-2:#F6F8F7;
-  --line:#DDE5E2; --line-soft:#E8EEEC; --line-strong:#B9CBC5;
-  --text:#202E2C; --text-2:#364A46; --muted:#566761; --muted-2:#5E706A;
-  --primary:#315F57; --primary-d:#234B45; --primary-soft:#E2EFEB; --on-accent:#FFFFFF;
+  --paper:#F6EFE4; --paper-2:#F1E8DA;
+  --surface:#FFFBF5; --tint:#F3EBDD; --tint-2:#F9F3E9;
+  --line:#DECEBD; --line-soft:#EBDFD1; --line-strong:#C7AF99;
+  --text:#372A24; --text-2:#524033; --muted:#705949; --muted-2:#7E6653;
+  --primary:#67462F; --primary-d:#503522; --primary-soft:#EEE2D2; --on-accent:#FFFFFF;
   --scheduled:#547493; --scheduled-ink:#334F6C; --scheduled-soft:#EDF3F8;
-  --marker:#BFDAD1; --marker-soft:#EFF6F3;
+  --marker:#CFB18F; --marker-soft:#F7ECDB;
   --sage:#42785C; --sage-d:#295741; --sage-soft:#E9F3EC;
   --rose:#9D5870; --rose-d:#793650; --rose-soft:#F8EDF1;
   --teal:#71629A; --teal-d:#514272; --teal-soft:#F0EDF8;
@@ -23,9 +23,9 @@
   --gray:var(--muted); --gray-soft:var(--tint);
   --warn:#744652; --warn-soft:var(--marker-soft);
   --r-sm:8px; --r-md:12px; --r-lg:18px; --r-pill:999px;
-  --sh-1:0 1px 2px rgba(32,58,52,.06),0 2px 8px rgba(32,58,52,.05);
-  --sh-2:0 2px 6px rgba(32,58,52,.07),0 8px 24px rgba(32,58,52,.07);
-  --sh-3:0 16px 48px rgba(26,49,44,.20);
+  --sh-1:0 1px 2px rgba(72,47,31,.06),0 2px 8px rgba(72,47,31,.05);
+  --sh-2:0 2px 6px rgba(72,47,31,.07),0 8px 24px rgba(72,47,31,.07);
+  --sh-3:0 16px 48px rgba(61,40,27,.20);
   --font-body:"Geist","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;
   --font-display:var(--font-body);
   /* 原等宽字体改为 Geist 比例字体 + 等宽数字：保持数字对齐，去掉技术感 */
@@ -1236,11 +1236,11 @@ body{line-height:1.55;}
 .salary-result,.extra-income,.salary-history,.balance-overview{box-shadow:var(--sh-1);}
 .balance-overview{background:var(--surface);}
 
-/* 按钮：次级按钮中性白与轻影，主按钮松柏青 */
-button.primary,.top-add{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(49,95,87,.14);}
+/* 按钮：次级按钮中性白与轻影，主按钮深棕 */
+button.primary,.top-add{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(103,70,47,.14);}
 button.primary:hover,.top-add:hover{background:var(--primary-d);border-color:var(--primary-d);color:var(--on-accent);opacity:1;}
 button:focus-visible,a:focus-visible,.ccard:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
-input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(49,95,87,.16);}
+input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(103,70,47,.16);}
 
 /* 侧栏 / 品牌 */
 .brand svg{color:var(--primary);}
@@ -1261,7 +1261,7 @@ input:focus,select:focus,textarea:focus,.filter:focus{border-color:var(--primary
 .sidebar .remind-head svg{color:var(--primary);}
 .sidebar .remind-card{background:var(--surface);margin:auto 12px 0;border:1px solid var(--line);border-radius:var(--r-md);}
 .switch input:checked + .slider{background:var(--sage);}
-.switch .slider::before{box-shadow:0 1px 3px rgba(38,65,58,.25);}
+.switch .slider::before{box-shadow:0 1px 3px rgba(73,49,33,.25);}
 
 /* 顶栏 */
 .topbar{border-bottom-color:var(--line);}
@@ -1402,9 +1402,9 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
   .tf-dot{width:10px;height:10px;}
 }
 
-/* 课程弹窗补充：松柏青主操作、低对比提示条、课程状态配色 */
+/* 课程弹窗补充：深棕主操作、低对比提示条、课程状态配色 */
 #courseModal .course-workspace-sheet{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-3);}
-#courseModal #courseSaveShare{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(49,95,87,.14);}
+#courseModal #courseSaveShare{background:var(--primary);border-color:var(--primary);color:var(--on-accent);box-shadow:0 2px 8px rgba(103,70,47,.14);}
 #courseModal #courseSaveShare:hover{background:var(--primary-d);border-color:var(--primary-d);color:var(--on-accent);}
 #courseModal .cw-tip-card{background:var(--marker-soft);border-left:3px solid var(--marker);border-radius:var(--r-md);}
 #courseModal .cw-status-control[data-status=done]>summary::before{background:var(--sage);}
@@ -1414,7 +1414,7 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 #courseModal .cw-overview-row strong.cw-overview-mode{background:var(--tint);border-radius:var(--r-pill);}
 
 
-/* Keep the pine accent for selection and focus; lesson statuses use their own pigments. */
+/* Keep the brown accent for selection and focus; lesson statuses use their own pigments. */
 .sidebar{background:var(--paper-2);}
 .tf-dot:not(.done):not(.warn){background:var(--scheduled);box-shadow:0 0 0 1px var(--scheduled);}
 .pending-card .titem .when{color:var(--scheduled-ink);}
@@ -1453,4 +1453,13 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 #courseModal .cw-status-control .status-radios label:focus-within{outline:none;}
 #courseModal .cw-status-control .status-radios label:has(input:focus-visible){
   box-shadow:inset 0 0 0 2px var(--primary);
+}
+
+/* Warm neutrals for the preview shell and teacher controls; the exported Canvas image is independent. */
+.modal{background:rgba(55,42,36,.32);}
+.lesson-share-sheet{background:var(--paper);}
+.hw-inline-student{background:var(--surface);}
+#courseModal .stu-combo-opt.active{background:var(--primary-soft);color:var(--primary-d);}
+#courseModal #courseScheduleVisibility,#courseModal #courseSave{
+  background:var(--surface);border-color:var(--line);color:var(--text);
 }
