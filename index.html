@@ -1806,13 +1806,14 @@ function createLessonShareImage(r){
   const split=lessonShareSections(r.homework,r.date);
   set(16,700);
   const tempoColumnWidth=Math.ceil(Math.max(126,...split.flatMap(block=>block.rows.filter(row=>row.tempo).map(row=>ctx.measureText(row.tempo).width+28))));
-  const blocks=(split.length?split:[{date:'',weekday:'',rows:[{hand:'',text:'尚未填写作业总结',tempo:''}]}]).map(block=>{
+  let exerciseNumber=0;
+  const blocks=(split.length?split:[{date:'',weekday:'',empty:true,rows:[{hand:'',text:'尚未填写作业总结',tempo:''}]}]).map(block=>{
     const rows=block.rows.map(row=>{
       const x=row.hand?260:199;
       const tempoWidth=row.tempo?tempoColumnWidth:0;
       set(21);
       const lines=wrapLessonText(ctx,row.text,690-x-(tempoWidth?tempoWidth+16:0));
-      return {...row,x,lines,tempoWidth,height:Math.max(46,lines.length*30+12)};
+      return {...row,x,lines,tempoWidth,number:block.date||block.empty?0:++exerciseNumber,height:Math.max(46,lines.length*30+12)};
     });
     return {...block,rows,height:Math.max(104,rows.reduce((h,row)=>h+row.height,0)+26)};
   });
@@ -1845,12 +1846,15 @@ function createLessonShareImage(r){
     if(block.date){
       text(block.date,72,y+Math.round(block.height/2)-5,30,C.green,700);
       text(block.weekday,73,y+Math.round(block.height/2)+25,17,C.muted);
-    }else{
-      text('本次',72,y+Math.round(block.height/2)+9,24,C.green,700);
     }
     let rowY=y+13;
     for(const [i,row] of block.rows.entries()){
       const baseline=rowY+29;
+      if(row.number){
+        ctx.save();ctx.textAlign='center';
+        text(String(row.number),112,baseline,24,C.green,700);
+        ctx.restore();
+      }
       if(row.hand) text(row.hand,199,baseline,20,C.green,700);
       row.lines.forEach((ln,j)=>text(ln,row.x,baseline+j*30,21));
       if(row.tempo){
@@ -3690,7 +3694,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261210-share-one-template-1';
+const APP_VERSION = '20261210-share-one-template-2';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
