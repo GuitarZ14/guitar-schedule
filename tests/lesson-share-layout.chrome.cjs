@@ -61,7 +61,7 @@ const fs=require('node:fs/promises');
     const ctx=canvas.getContext('2d');ctx.drawImage(img,5,5,1,1,0,0,1,1);
     return Array.from(ctx.getImageData(0,0,1,1).data);
    });
-   assert.deepEqual(topPixel,[248,250,247,255],'top is the paper background, not a colored stripe');
+   assert.deepEqual(topPixel,[246,239,228,255],'top is the paper background, not a colored stripe');
    const ready=p.waitForEvent('download');
    await p.locator('#lessonShareSave').click();
    const download=await ready;
@@ -69,24 +69,57 @@ const fs=require('node:fs/promises');
    const data=await fs.readFile(await download.path());
    assert(data.equals(Buffer.from(original.split(',')[1],'base64')),'preview and downloaded PNG must be byte-identical');
    if(width===1440&&process.env.LESSON_RECAP_TEST_OUTPUT)await fs.writeFile(process.env.LESSON_RECAP_TEST_OUTPUT,data);
-   const undatedDraw=await p.evaluate(()=>{
-    const seen=[];
-    const original=CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...args){seen.push({t:String(t),x,y,align:this.textAlign});return original.call(this,t,x,y,...args);};
-    try{openLessonShare('undated-test',true);}finally{CanvasRenderingContext2D.prototype.fillText=original;}
-    return seen;
+   const {undatedDraw, rules, outer, compact}=await p.evaluate(()=>{
+    const seen=[], lines=[], outlines=[];
+    const P=CanvasRenderingContext2D.prototype;
+    const {fillText,fillRect,roundRect}=P;
+    P.fillText=function(t,x,y,...args){
+      const m=this.measureText(t);
+      seen.push({t:String(t),x,y,align:this.textAlign,top:y-m.actualBoundingBoxAscent,bottom:y+m.actualBoundingBoxDescent});
+      return fillText.call(this,t,x,y,...args);
+    };
+    P.fillRect=function(x,y,w,h){
+      if(x===49&&w===641&&h===1)lines.push(y);
+      return fillRect.call(this,x,y,w,h);
+    };
+    P.roundRect=function(x,y,w,h,...args){
+      if(x===48&&w===664)outlines.push({y,h});
+      return roundRect.call(this,x,y,w,h,...args);
+    };
+    try{
+      openLessonShare('undated-test',true);
+      const undatedDraw=seen.splice(0), rules=lines.splice(0), outer=outlines.shift();
+      outlines.length=0;
+      const same={name:'示例',date:'2026-12-10',time:'16:20—17:10',content:'示例'};
+      createLessonShareImage({...same,homework:'12.11：\n练习一行 45 BPM'});
+      const single={box:outlines[0], text:seen.find(r=>r.t==='练习一行'), speed:seen.find(r=>r.t==='45 BPM')};
+      return {undatedDraw,rules,outer,compact:single};
+    }finally{Object.assign(P,{fillText,fillRect,roundRect});}
    });
    assert.deepEqual(undatedDraw.slice(0,2).map(x=>x.t),['张老师吉他课','课后练习']);
    assert(undatedDraw.some(x=>x.t==='课后作业'));
    assert(!undatedDraw.some(x=>x.t==='本次'));
    const exerciseNumbers=undatedDraw.filter(x=>x.x===112&&x.align==='center');
    assert.deepEqual(exerciseNumbers.map(x=>x.t),['1','2','3','4']);
-   assert.deepEqual(exerciseNumbers.map(x=>x.y),undatedDraw.filter(x=>['《示例一》整首背谱','《示例一》间奏单独练习','《示例二》跟伴奏复习','右手'].includes(x.t)).map(x=>x.y));
+   assert.equal(rules.length,3,'all undated row dividers span the left column');
+   const boxEdges=[outer.y,...rules,outer.y+outer.h];
+   const centers=boxEdges.slice(1).map((bottom,i)=>(bottom+boxEdges[i])/2);
+   const centered=(r,y)=>assert(Math.abs((r.top+r.bottom)/2-y)<=1,`${r.t}: expected centered at ${y}`);
+   exerciseNumbers.forEach((r,i)=>centered(r,centers[i]));
+   const oneLine=['《示例一》整首背谱','《示例一》间奏单独练习','《示例二》跟伴奏复习'];
+   oneLine.forEach((value,i)=>centered(undatedDraw.find(r=>r.t===value),centers[i]));
+   const wrapped=undatedDraw.filter(r=>r.x===260&&r.y>rules[2]);
+   assert(wrapped.length>1);
+   centered({top:wrapped[0].top,bottom:wrapped.at(-1).bottom,t:'wrapped text'},centers[3]);
+   assert.equal(compact.box.h,76,'single dated exercise uses a compact card');
+   centered(compact.text,compact.box.y+compact.box.h/2);
+   centered(compact.speed,compact.box.y+compact.box.h/2);
    assert(undatedDraw.some(x=>x.t==='《示例一》整首背谱'&&x.x===199),'undated uses the same inset as dated body text');
    assert(!undatedDraw.some(x=>x.t==='12.10'||x.t==='周四'),'undated work never receives invented dates');
    assert(!undatedDraw.some(x=>x.t==='不应出图'));
    const otherSpeeds=undatedDraw.filter(x=>x.t==='原速'||/^[0-9].* BPM$/.test(x.t));
    assert.equal(otherSpeeds.length,4);
+   otherSpeeds.forEach((r,i)=>centered(r,centers[i]));
    assert(otherSpeeds.every(s=>s.align==='center'&&s.x===result.speeds[0].x),'one badge column for both formats even with wrapped rows');
    await p.waitForFunction(()=>document.querySelector('#lessonShareImage').complete&&document.querySelector('#lessonShareImage').naturalWidth===1520);
    const second=await p.locator('#lessonShareImage').getAttribute('src');
