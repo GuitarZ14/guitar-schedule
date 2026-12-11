@@ -93,9 +93,10 @@
               collect();
               if(before!==JSON.stringify(state)||!editable())throw Error('作业表单已修改，已保留当前内容。');
               state.form.title=draft.title;
-              state.form.notes=draft.focus?'课堂重点\n'+draft.focus:'';
+              const optional=Array.isArray(draft.optional)?draft.optional:[];
+              state.form.notes=[draft.focus?'课堂重点\n'+draft.focus:'',optional.length?'选练（不计入必练验收）\n'+optional.join('\n'):''].filter(Boolean).join('\n\n');
               state.tasks=draft.tasks.map(item=>({...model.emptyTask(crypto.randomUUID()),...item}));
-              draftWarning='已填入本机草稿。请核对识别结果，补齐验收标准后再发布。'+(draft.focus?'课堂重点已填到「更多设置 → 教师要求」。':'未识别到课堂重点。');
+              draftWarning='已填入本机草稿。请核对识别结果，补齐验收标准后再发布。'+(draft.focus||optional.length?'课堂重点和选练（如有）可在「更多设置 → 教师要求」查看。':'未识别到课堂重点。');
               paint();saveLocal();
             }catch(error){if(current())report(error.message||'无法识别反馈图，请手动填写。');}
             finally{generating=false;if(current())button.disabled=false;}
