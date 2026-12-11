@@ -34,10 +34,11 @@
       // 新建作业名称保持空白；仅显示 placeholder，避免教师每次先删除默认文字。
       let currentId=assignment ? assignment.id : crypto.randomUUID(), revision=plan ? plan.revision : 0;
       const draftKey='gb_hw_editor_v1_'+scope+'_'+course.id+'_'+(assignmentId||(legacyMode?'legacy':'new'));
-      let draftWarning='',staleDraft=false,generating=false;
+      let draftWarning='',staleDraft=false,generating=false,lastLocalDraft=null;
       const courseHasDraft=!!(plan && plan.assignments.some(item=>item.lifecycle==='draft'));
       try {
-        const draft=JSON.parse(localStorage.getItem(draftKey)||'null');
+        lastLocalDraft=localStorage.getItem(draftKey);
+        const draft=JSON.parse(lastLocalDraft||'null');
         if(draft && draft.revision===revision && draft.state && draft.currentId){state=draft.state;currentId=draft.currentId;draftWarning='已恢复本机草稿，提交前请核对。';}
         else if(draft) {staleDraft=true;draftWarning='本机草稿对应的云端版本已变化，请先核对；未覆盖本机草稿。';}
       } catch(_) {staleDraft=true;draftWarning='本机草稿无法读取，请检查浏览器存储。';}
@@ -54,7 +55,7 @@
           state.mode=value(root,'mode');const songId=value(root,'song');if(songId!==state.form.songId){const selected=songs.find(s=>s.id===songId);state.form.songId=songId;state.form.songVersion=selected?String(selected.version||''):'';state.form.songTitle=selected?selected.title:'';delete state.form.interactiveRef;}Object.assign(state.form,{title:value(root,'title'),notes:value(root,'notes'),trackingEnabled:root.querySelector('[name="tracking"]').checked,totalBars:value(root,'totalBars')});
           root.querySelectorAll('fieldset').forEach((element,i)=>{for(const key of ['contentText','acceptanceCriteria','startBar','endBar']) state.tasks[i][key]=element.querySelector('[data-task="'+key+'"]').value;});
         };
-        const saveLocal=()=>{if(staleDraft)return;try{localStorage.setItem(draftKey,JSON.stringify({revision,currentId,state}));}catch(_){root.querySelector('[data-message]').textContent='本机草稿保存失败，请勿关闭页面';}};
+        const saveLocal=()=>{if(staleDraft)return;try{const payload=JSON.stringify({revision,currentId,state});localStorage.setItem(draftKey,payload);lastLocalDraft=payload;}catch(_){root.querySelector('[data-message]').textContent='本机草稿保存失败，请勿关闭页面';}};
         const plainState=()=>state.mode==='staged' && !state.form.title.trim() &&
           state.tasks.length===1 && !Object.entries(state.tasks[0]).some(([key,input])=>key!=='id' && input) &&
           !Object.entries(state.form).some(([key,input])=>key!=='title' && input);
@@ -68,13 +69,39 @@
           const status=document.createElement('p');
           status.setAttribute('role','status');status.hidden=true;
           const report=text=>{status.textContent=text;status.hidden=false;};
-          root.querySelector('.hw-form').before(button,picker,status);
+          const preview=document.createElement('details');
+          preview.className='hw-extra';
+          preview.hidden=true;
+          root.querySelector('.hw-form').before(button,picker,status,preview);
           const current=()=>root.isConnected && root.contains(button) && !root.closest('[hidden]');
-          const editable=()=>!staleDraft&&!courseHasDraft&&plainState()&&!localStorage.getItem(draftKey);
+          // A local autosave entry can represent a completely cleared form.
+          // Compare its snapshot, not its existence, and guard cross-window changes.
+          const editable=()=>{
+            try{return !staleDraft&&!courseHasDraft&&plainState()&&localStorage.getItem(draftKey)===lastLocalDraft;}
+            catch(_){return false;}
+          };
+          const showPreview=(draft)=>{
+            const heading=document.createElement('summary');
+            heading.textContent='识别预览（未写入草稿）';
+            const title=document.createElement('strong');
+            title.textContent=draft.title||'识别出的作业';
+            const list=document.createElement('ol');
+            for(const task of draft.tasks){
+              const item=document.createElement('li');
+              item.textContent=[task.contentText,task.acceptanceCriteria].filter(Boolean).join('：');
+              list.append(item);
+            }
+            preview.replaceChildren(heading,title,list);
+            for(const [label,value] of [['课堂重点',draft.focus],['选练',Array.isArray(draft.optional)?draft.optional.join('；'):'']]){
+              if(!value)continue;
+              const line=document.createElement('p');
+              line.textContent=label+'：'+value;
+              preview.append(line);
+            }
+            preview.hidden=false;preview.open=true;
+          };
           button.onclick=()=>{
             if(generating)return;
-            collect();
-            if(!editable()){report('已有作业草稿，请继续编辑原草稿。');return;}
             picker.value='';picker.click();
           };
           picker.onchange=async()=>{
@@ -83,15 +110,19 @@
             generating=true;button.disabled=true;
             try{
               collect();
-              if(!editable())throw Error('已有作业草稿，请继续编辑原草稿。');
-              const before=JSON.stringify(state);
+              const canFill=editable(), before=JSON.stringify(state), startingSnapshot=lastLocalDraft;
+              preview.hidden=true;preview.open=false;
               report('正在本机识别反馈图…');
               const draft=await window.TeachingHomeworkImage.recognize(file,event=>{
                 if(current()&&event.status==='recognizing text')report('正在本机识别 '+Math.round(event.progress*100)+'%');
               });
               if(!current())return;
               collect();
-              if(before!==JSON.stringify(state)||!editable())throw Error('作业表单已修改，已保留当前内容。');
+              if(!canFill||before!==JSON.stringify(state)||startingSnapshot!==lastLocalDraft||!editable()){
+                report('图片已识别。已保留当前草稿，结果可在下方预览。');
+                showPreview(draft);
+                return;
+              }
               state.form.title=draft.title;
               const optional=Array.isArray(draft.optional)?draft.optional:[];
               state.form.notes=[draft.focus?'课堂重点\n'+draft.focus:'',optional.length?'选练（不计入必练验收）\n'+optional.join('\n'):''].filter(Boolean).join('\n\n');
