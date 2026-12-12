@@ -2584,7 +2584,7 @@ function modalAllowsBackdropClose(m){
 function shouldCloseModalOnEscape(e){
   const t=e.target, tag=t&&t.tagName;
   const editing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable);
-  return e.key==='Escape' && !e.defaultPrevented && !e.isComposing && !editing && !document.querySelector('.cancel-week-dialog[open]');
+  return e.key==='Escape' && !e.defaultPrevented && !e.isComposing && !editing && !document.querySelector?.('.cancel-week-dialog[open]');
 }
 function fillStudentSelect(selId){
   const sel=document.getElementById(selId||'fStudent');
