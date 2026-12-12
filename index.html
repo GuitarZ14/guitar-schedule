@@ -596,7 +596,7 @@
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
-<link rel="stylesheet" href="./theme-warm.css?v=20261212-schedule-name-mask-v1">
+<link rel="stylesheet" href="./theme-warm.css?v=20261212-schedule-privacy-v2">
 
 <style>
 .hw-inline-student{border:1px solid var(--line,#ddd);border-radius:10px;margin:0 0 12px;min-width:0;background:var(--card,#fff)}
@@ -1126,7 +1126,7 @@ function isNonCountingCourse(c){ return courseKind(c)==='online'||courseKind(c)=
 function countsForSalary(c){ return !isTrialCourse(c) && !isNonCountingCourse(c); }
 function courseKindName(c){ return ({regular:'常规课',trial:'体验课',online:'网课',home:'上门教学'})[courseKind(c)]; }
 function courseWho(c){ return isTrialCourse(c) ? (c.trialName||'体验课学员') : studentName(c.studentId); }
-// Presentation only: never write masked names into courses, student records or exports.
+// Schedule display only: never modify names or lesson notes in stored records.
 const SCHEDULE_NAME_MASK_KEY='wb_schedule_name_mask_v1';
 let scheduleNamesHidden=false;
 try { scheduleNamesHidden=sessionStorage.getItem(SCHEDULE_NAME_MASK_KEY)==='1'; } catch {}
@@ -1145,7 +1145,11 @@ function scheduleCourseName(c){
   return maskScheduleName(name);
 }
 function schedulePrivacyButton(){
-  return '<button type="button" class="schedule-repeat schedule-privacy" id="scheduleNameMask" aria-pressed="'+scheduleNamesHidden+'" aria-label="隐藏课表学员姓名">'+(scheduleNamesHidden?'显示姓名':'隐藏姓名')+'</button>';
+  return '<button type="button" class="schedule-repeat schedule-privacy" id="scheduleNameMask" aria-pressed="'+scheduleNamesHidden+'" aria-label="课表隐私：学员姓名和课堂重点">'+(scheduleNamesHidden?'显示姓名和重点':'隐藏姓名和重点')+'</button>';
+}
+// Do not put the summary in the DOM at all while the privacy toggle is active.
+function scheduleCourseBrief(c){
+  return scheduleNamesHidden ? '' : String(courseContent(c)||'').split('\n').map(line=>line.trim()).find(Boolean)||'';
 }
 function bindSchedulePrivacy(){
   const button=document.getElementById('scheduleNameMask');
@@ -1355,7 +1359,7 @@ function renderToday(){
     +axisAll.map(c=>'<div class="tf-node"><div class="tf-time">'+esc(c.start)+'</div>'
       +'<div class="tf-dot-wrap"><span class="tf-dot '+axisDot(c)+'"></span></div>'
       +'<div class="tf-name">'+esc(scheduleCourseName(c))+'</div>'
-      +'<div class="tf-course">'+esc((isTrialCourse(c)?'体验 · ':'')+courseContent(c).split('\n')[0].slice(0,10))+'</div>'
+      +(scheduleNamesHidden?'':'<div class="tf-course">'+esc((isTrialCourse(c)?'体验 · ':'')+scheduleCourseBrief(c).slice(0,10))+'</div>')
       +'<div class="tf-meta">'+esc(axisState(c))+'</div></div>').join('')
     +'</div></div>'
     +'<div class="tf-subs"><div class="tf-sub"><span class="tf-sub-n">'+todayItems.length+'</span><span class="tf-sub-l">待上</span></div>'
@@ -1384,7 +1388,7 @@ function renderPendingBar(){
     /* 上课状态角标：逾期/待上（本块仅课表页渲染） */
     return `<div class="titem ${over?'over':''}">
       <div class="when">${esc(when)}</div>
-      <div class="who"><b>${esc(scheduleCourseName(c))}${trialBadge(c)}</b><span>${esc(courseContent(c).split('\n')[0])}</span></div>
+      <div class="who"><b>${esc(scheduleCourseName(c))}${trialBadge(c)}</b>${scheduleNamesHidden?'':'<span>'+esc(scheduleCourseBrief(c))+'</span>'}</div>
       <div class="tag">${over?'待处理':'待上'}</div>
       <div class="acts">
         <button class="btn-absent" data-absent="${c.id}">请假</button>
@@ -1451,7 +1455,7 @@ function courseCardHTML(c){
     const bg  = st==='absent'?'var(--blue-soft)':'var(--gray-soft)';
     stat='<span class="cstat" style="color:'+col+';background:'+bg+'">'+txt+'</span>';
   }
-  const brief=String(courseContent(c)||'').split('\n').map(s=>s.trim()).filter(Boolean)[0]||'';
+  const brief=scheduleCourseBrief(c);
   return '<div class="ccard '+statCls+' k-'+courseKind(c)+'" role="button" tabindex="0" aria-label="编辑 '+esc(scheduleCourseName(c)+' '+c.start+' '+(STATUS_TXT[st]||''))+'" style="--c:'+color+'" data-edit="'+c.id+'">'
     +'<div class="ct">'+esc(c.start+'–'+c.end)+'</div>'
     +'<div class="cn"><span class="cdot"></span>'+esc(scheduleCourseName(c))+trialBadge(c)+'</div>'
@@ -3960,7 +3964,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-schedule-name-mask-v1';
+const APP_VERSION = '20261212-schedule-privacy-v2';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
