@@ -596,7 +596,7 @@
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
-<link rel="stylesheet" href="./theme-warm.css?v=20261211-warm-workbench-v1">
+<link rel="stylesheet" href="./theme-warm.css?v=20261212-lesson-status-warm-v1">
 
 <style>
 .hw-inline-student{border:1px solid var(--line,#ddd);border-radius:10px;margin:0 0 12px;min-width:0;background:var(--card,#fff)}
@@ -3927,7 +3927,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-workbench-settings-v1';
+const APP_VERSION = '20261212-lesson-status-warm-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
