@@ -596,7 +596,7 @@
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
-<link rel="stylesheet" href="./theme-warm.css?v=20261212-lesson-status-warm-v1">
+<link rel="stylesheet" href="./theme-warm.css?v=20261212-schedule-name-mask-v1">
 
 <style>
 .hw-inline-student{border:1px solid var(--line,#ddd);border-radius:10px;margin:0 0 12px;min-width:0;background:var(--card,#fff)}
@@ -1126,6 +1126,37 @@ function isNonCountingCourse(c){ return courseKind(c)==='online'||courseKind(c)=
 function countsForSalary(c){ return !isTrialCourse(c) && !isNonCountingCourse(c); }
 function courseKindName(c){ return ({regular:'常规课',trial:'体验课',online:'网课',home:'上门教学'})[courseKind(c)]; }
 function courseWho(c){ return isTrialCourse(c) ? (c.trialName||'体验课学员') : studentName(c.studentId); }
+// Presentation only: never write masked names into courses, student records or exports.
+const SCHEDULE_NAME_MASK_KEY='wb_schedule_name_mask_v1';
+let scheduleNamesHidden=false;
+try { scheduleNamesHidden=sessionStorage.getItem(SCHEDULE_NAME_MASK_KEY)==='1'; } catch {}
+function maskScheduleName(name){
+  const value=String(name??'').trim();
+  const first=typeof Intl.Segmenter==='function'
+    ? new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value)[Symbol.iterator]().next().value?.segment
+    : Array.from(value)[0];
+  return first ? (first===value?'*':first+'*') : '';
+}
+function scheduleCourseName(c){
+  const name=courseWho(c);
+  if(!scheduleNamesHidden) return name;
+  if(isTrialCourse(c) && !c.trialName) return name;
+  if(!isTrialCourse(c) && !students.some(s=>s.id===c.studentId)) return name;
+  return maskScheduleName(name);
+}
+function schedulePrivacyButton(){
+  return '<button type="button" class="schedule-repeat schedule-privacy" id="scheduleNameMask" aria-pressed="'+scheduleNamesHidden+'" aria-label="隐藏课表学员姓名">'+(scheduleNamesHidden?'显示姓名':'隐藏姓名')+'</button>';
+}
+function bindSchedulePrivacy(){
+  const button=document.getElementById('scheduleNameMask');
+  button.onclick=()=>{
+    scheduleNamesHidden=!scheduleNamesHidden;
+    try { sessionStorage.setItem(SCHEDULE_NAME_MASK_KEY,scheduleNamesHidden?'1':'0'); } catch {}
+    render();
+    document.getElementById('scheduleNameMask')?.focus({preventScroll:true});
+  };
+}
+
 function courseColor(c){ return isTrialCourse(c) ? TRIAL_COLOR : studentColor(c.studentId); }
 function courseKey(c){ return isTrialCourse(c) ? TRIAL_KEY_PREFIX+(c.trialName||'体验课学员') : c.studentId; }
 /* 由统计分组键反查显示名 / 颜色；体验课名字后标「（体验）」，避免与同名在读学员混淆 */
@@ -1323,7 +1354,7 @@ function renderToday(){
     +'<div class="tf-nodes">'
     +axisAll.map(c=>'<div class="tf-node"><div class="tf-time">'+esc(c.start)+'</div>'
       +'<div class="tf-dot-wrap"><span class="tf-dot '+axisDot(c)+'"></span></div>'
-      +'<div class="tf-name">'+esc(courseWho(c))+'</div>'
+      +'<div class="tf-name">'+esc(scheduleCourseName(c))+'</div>'
       +'<div class="tf-course">'+esc((isTrialCourse(c)?'体验 · ':'')+courseContent(c).split('\n')[0].slice(0,10))+'</div>'
       +'<div class="tf-meta">'+esc(axisState(c))+'</div></div>').join('')
     +'</div></div>'
@@ -1353,7 +1384,7 @@ function renderPendingBar(){
     /* 上课状态角标：逾期/待上（本块仅课表页渲染） */
     return `<div class="titem ${over?'over':''}">
       <div class="when">${esc(when)}</div>
-      <div class="who"><b>${esc(courseWho(c))}${trialBadge(c)}</b><span>${esc(courseContent(c).split('\n')[0])}</span></div>
+      <div class="who"><b>${esc(scheduleCourseName(c))}${trialBadge(c)}</b><span>${esc(courseContent(c).split('\n')[0])}</span></div>
       <div class="tag">${over?'待处理':'待上'}</div>
       <div class="acts">
         <button class="btn-absent" data-absent="${c.id}">请假</button>
@@ -1369,7 +1400,7 @@ function renderPendingBar(){
   }
   const clock=new Date().toTimeString().slice(0,5);
   const pendingRecords=courses.filter(c=>c&&c.id&&c.status==='done'&&c.date===today&&c.end&&c.end<=clock&&(c.isTrial||students.some(s=>s.id===c.studentId))&&!String((c.lessonContentExplicit?c.lessonContent:c.lessonContent||c.content)||'').trim()).sort((a,b)=>b.end.localeCompare(a.end));
-  if(pendingRecords.length) html+='<details class="overdue-list"><summary>待填写课程记录（'+pendingRecords.length+'）</summary>'+pendingRecords.map(c=>'<div class="titem"><div class="when">'+esc(c.start)+' – '+esc(c.end)+'</div><div class="who"><b>'+esc(courseWho(c))+'</b><span>上课内容尚未填写</span></div><button type="button" data-record="'+esc(c.id)+'">填写记录</button></div>').join('')+'</details>';
+  if(pendingRecords.length) html+='<details class="overdue-list"><summary>待填写课程记录（'+pendingRecords.length+'）</summary>'+pendingRecords.map(c=>'<div class="titem"><div class="when">'+esc(c.start)+' – '+esc(c.end)+'</div><div class="who"><b>'+esc(scheduleCourseName(c))+'</b><span>上课内容尚未填写</span></div><button type="button" data-record="'+esc(c.id)+'">填写记录</button></div>').join('')+'</details>';
   html+='</div>';
   el.innerHTML=html;
   el.querySelectorAll('[data-record]').forEach(b=>b.onclick=()=>openCourseModal(b.dataset.record));
@@ -1421,9 +1452,9 @@ function courseCardHTML(c){
     stat='<span class="cstat" style="color:'+col+';background:'+bg+'">'+txt+'</span>';
   }
   const brief=String(courseContent(c)||'').split('\n').map(s=>s.trim()).filter(Boolean)[0]||'';
-  return '<div class="ccard '+statCls+' k-'+courseKind(c)+'" role="button" tabindex="0" aria-label="编辑 '+esc(courseWho(c)+' '+c.start+' '+(STATUS_TXT[st]||''))+'" style="--c:'+color+'" data-edit="'+c.id+'">'
+  return '<div class="ccard '+statCls+' k-'+courseKind(c)+'" role="button" tabindex="0" aria-label="编辑 '+esc(scheduleCourseName(c)+' '+c.start+' '+(STATUS_TXT[st]||''))+'" style="--c:'+color+'" data-edit="'+c.id+'">'
     +'<div class="ct">'+esc(c.start+'–'+c.end)+'</div>'
-    +'<div class="cn"><span class="cdot"></span>'+esc(courseWho(c))+trialBadge(c)+'</div>'
+    +'<div class="cn"><span class="cdot"></span>'+esc(scheduleCourseName(c))+trialBadge(c)+'</div>'
     +(brief?'<div class="cc">'+esc(brief)+'</div>':'')
     +stat+'</div>';
 }
@@ -1537,7 +1568,7 @@ function renderWeek(){
   const rangeEl=document.getElementById('navRange'); if(rangeEl) rangeEl.textContent=range;
   const today=todayStr();
   const canCancelWeek=!filterStudent && plannedWeekCourses(weekStart).length>0;
-  let html='<div class="schedule-panel"><div class="schedule-heading"><h2>周课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div><button id="addRepeat" class="schedule-repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5"/><path d="M4 12V7l5 5"/></svg>重复排课</button></div></div><div class="weekgrid">';
+  let html='<div class="schedule-panel"><div class="schedule-heading"><h2>周课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div>'+schedulePrivacyButton()+'<button id="addRepeat" class="schedule-repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5"/><path d="M4 12V7l5 5"/></svg>重复排课</button></div></div><div class="weekgrid">';
   for(let i=0;i<7;i++){
     const day=addDays(mon,i);
     const ds=ymd(day);
@@ -1556,8 +1587,8 @@ function renderWeek(){
      误点「取消课程」后原记录会从课表消失，没有这个列表就只能重新录入。 */
   const cancelled=courses.filter(c=>c.date>=weekStart && c.date<=ymd(sun) && c.status==='cancelled' && (!filterStudent||c.studentId===filterStudent))
     .sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
-  html+='</div>'+(hidden.length?'<details class="schedule-hidden"><summary>已隐藏的周课表课程（'+hidden.length+'）</summary>'+hidden.map(c=>'<button type="button" data-open-hidden="'+esc(c.id)+'">'+esc(c.date+' '+c.start+' · '+courseWho(c))+' · 查看 / 恢复</button>').join('')+'</details>':'')
-    +(cancelled.length?'<details class="schedule-cancelled" open><summary>本周已取消的课程（'+cancelled.length+'）· 点开改回「待上课」即可恢复</summary>'+cancelled.map(c=>'<button type="button" data-open-cancelled="'+esc(c.id)+'">'+esc(c.date.slice(5)+' '+WEEKDAYS[(parseYMD(c.date).getDay()+6)%7]+' '+c.start+'–'+c.end)+' · '+esc(courseWho(c))+' · 查看 / 恢复</button>').join('')+'</details>':'')+'</div>';
+  html+='</div>'+(hidden.length?'<details class="schedule-hidden"><summary>已隐藏的周课表课程（'+hidden.length+'）</summary>'+hidden.map(c=>'<button type="button" data-open-hidden="'+esc(c.id)+'">'+esc(c.date+' '+c.start+' · '+scheduleCourseName(c))+' · 查看 / 恢复</button>').join('')+'</details>':'')
+    +(cancelled.length?'<details class="schedule-cancelled" open><summary>本周已取消的课程（'+cancelled.length+'）· 点开改回「待上课」即可恢复</summary>'+cancelled.map(c=>'<button type="button" data-open-cancelled="'+esc(c.id)+'">'+esc(c.date.slice(5)+' '+WEEKDAYS[(parseYMD(c.date).getDay()+6)%7]+' '+c.start+'–'+c.end)+' · '+esc(scheduleCourseName(c))+' · 查看 / 恢复</button>').join('')+'</details>':'')+'</div>';
 
   const v=document.getElementById('view-week'); v.innerHTML=html;
   // 点击日期列空白区 → 记住该日期，新增课程时自动填入（表头与课程卡片不触发，避免误触）
@@ -1577,6 +1608,7 @@ function renderWeek(){
   v.querySelectorAll('[data-copyday]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openCopyDayModal(b.dataset.copyday); });
   v.querySelectorAll('[data-cancel-week]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCancelWeekDialog();});
   document.getElementById('addRepeat').onclick=openRepeatModal;
+  bindSchedulePrivacy();
 }
 // 月视图：按自然月展示，课程仅显示时间与学员姓氏。
 function renderMonth(){
@@ -1586,7 +1618,7 @@ function renderMonth(){
   const today=todayStr();
   const rangeEl=document.getElementById('navRange');
   if(rangeEl) rangeEl.textContent=first.getFullYear()+'年 '+(first.getMonth()+1)+'月';
-  let html='<div class="schedule-panel month-panel"><div class="schedule-heading"><h2>月课表</h2><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div></div><div class="month-scroll">'
+  let html='<div class="schedule-panel month-panel"><div class="schedule-heading"><h2>月课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div>'+schedulePrivacyButton()+'</div></div><div class="month-scroll">'
     +'<div class="month-weekdays">'+WEEKDAYS.map(d=>'<span>周'+d+'</span>').join('')+'</div><div class="month-grid">';
   for(let i=0;i<42;i++){
     const day=addDays(gridStart,i), ds=ymd(day);
@@ -1597,8 +1629,8 @@ function renderMonth(){
       +'<div class="month-courses">';
     list.forEach(c=>{
       const state=c.status==='done'?' done':c.status==='absent'?' absent':'';
-      html+='<button class="month-course'+state+'" data-edit="'+c.id+'" style="--c:'+courseColor(c)+'" aria-label="编辑 '+esc(courseWho(c)+' '+c.start+' '+(STATUS_TXT[c.status]||''))+'">'
-        +'<span class="month-name">'+esc(courseSurname(c))+'</span></button>';
+      html+='<button class="month-course'+state+'" data-edit="'+c.id+'" style="--c:'+courseColor(c)+'" aria-label="编辑 '+esc(scheduleCourseName(c)+' '+c.start+' '+(STATUS_TXT[c.status]||''))+'">'
+        +'<span class="month-name">'+esc(scheduleNamesHidden?scheduleCourseName(c):courseSurname(c))+'</span></button>';
     });
     html+='</div></div>';
   }
@@ -1606,6 +1638,7 @@ function renderMonth(){
   const v=document.getElementById('view-week'); v.innerHTML=html;
   v.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>openCourseModal(el.dataset.edit));
   v.querySelectorAll('[data-addday]').forEach(b=>b.onclick=()=>{ lastClickedDate=b.dataset.addday; openCourseModal(null); });
+  bindSchedulePrivacy();
 }
 /* ===== student management view ===== */
 /* 排序表头的小箭头（内联 SVG，非活动态半透明） */
@@ -3713,7 +3746,7 @@ function populateFilter(){
   if(!sel) return;
   if(filterStudent && !students.find(s=>s.id===filterStudent)) filterStudent='';
   let html='<option value="">全部学员</option>';
-  students.forEach(s=>{ html+='<option value="'+s.id+'"'+(s.id===filterStudent?' selected':'')+'>'+esc(s.name)+'</option>'; });
+  students.forEach(s=>{ html+='<option value="'+s.id+'"'+(s.id===filterStudent?' selected':'')+'>'+esc(scheduleNamesHidden?maskScheduleName(s.name):s.name)+'</option>'; });
   sel.innerHTML=html;
 }
 function switchTab(){
@@ -3927,7 +3960,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-lesson-status-warm-v1';
+const APP_VERSION = '20261212-schedule-name-mask-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */

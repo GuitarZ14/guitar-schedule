@@ -1472,3 +1472,12 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
 #courseModal #courseScheduleVisibility,#courseModal #courseSave{
   background:var(--surface);border-color:var(--line);color:var(--text);
 }
+
+
+/* Schedule name privacy uses the existing schedule-action styling. */
+.schedule-privacy[aria-pressed="true"]{background:var(--primary-soft);color:var(--primary-d);border-color:var(--primary);}
+.schedule-heading h2,.schedule-privacy,.schedule-repeat{white-space:nowrap;}
+@media(max-width:520px){
+  .schedule-heading{flex-wrap:wrap;}
+  .schedule-head-actions{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;gap:6px;}
+}
