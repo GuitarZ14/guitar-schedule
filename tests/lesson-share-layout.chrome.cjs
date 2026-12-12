@@ -130,6 +130,41 @@ const fs=require('node:fs/promises');
    const secondData=await fs.readFile(await secondDownload.path());
    assert(secondData.equals(Buffer.from(second.split(',')[1],'base64')),"switching students must export the current preview, not the prior student's data");
    if(width===1440&&process.env.LESSON_RECAP_PLAIN_OUTPUT)await fs.writeFile(process.env.LESSON_RECAP_PLAIN_OUTPUT,secondData);
+   const single=await p.evaluate(()=>{
+    students.push({id:'single-student',name:'示例学员'});
+    const homework='《小美满》整首弹唱结合50bpm–75bpm';
+    courses.push({id:'single-test',studentId:'single-student',courseType:'regular',date:'2026-12-12',start:'08:30',end:'09:20',status:'done',homework,lessonContent:'《小美满》尾奏讲解\n《小美满》段落衔接讲解'});
+    const rows=lessonShareSections([
+      homework, '《小美满》50BPM', '复习 90–50 BPM', '反复听 30 BPM 的示范',
+      '曲目 1234–50 BPM', '曲目 125.5 BPM', '曲目 1234– 50 BPM', '50 BPM',
+      '右手：交替拨弦 40–65 BPM', '跟伴奏复习 原速', '练完恢复原速'
+    ].join('\n'),'2026-12-12')[0].rows;
+    const proto=CanvasRenderingContext2D.prototype;
+    const {fillText,roundRect}=proto;
+    const render=[];
+    const rects=[];
+    proto.fillText=function(t,x,y,...args){render.push([String(t),x,y,this.textAlign]);return fillText.call(this,t,x,y,...args);};
+    proto.roundRect=function(x,y,w,h,...args){rects.push([x,y,w,h]);return roundRect.call(this,x,y,w,h,...args);};
+    try{openLessonShare('single-test',true);}
+    finally{Object.assign(proto,{fillText,roundRect});}
+    const bare=lessonShareSections('练习一条，无明确速度','2026-12-12')[0].rows[0];
+    return {rows,render,rects,bare};
+   });
+   assert.deepEqual(single.rows.map(r=>r.tempo),['50–75 BPM','50 BPM','','','','','','','40–65 BPM','原速','']);
+   assert.equal(single.rows[0].text,'《小美满》整首弹唱结合');
+   assert.equal(single.rows[2].text,'复习 90–50 BPM');
+   assert.equal(single.bare.tempo,'');
+   assert(!single.render.some(x=>x[1]===112),'single undated assignment has no serial');
+   assert(!single.rects.some(x=>x[0]===49&&x[2]===126),'single undated assignment has no empty number rail');
+   assert(single.render.some(x=>x[0]==='《小美满》整首弹唱结合'&&x[1]===72));
+   assert(single.render.some(x=>x[0]==='50–75 BPM'&&x[1]>550&&x[3]==='center'));
+   assert(single.render.some(x=>x[0]==='1'&&x[1]===82),'class notes retain existing numbers');
+   const singleSrc=await p.locator('#lessonShareImage').getAttribute('src');
+   const sReady=p.waitForEvent('download');
+   await p.locator('#lessonShareSave').click();
+   const singleData=await fs.readFile(await (await sReady).path());
+   assert(singleData.equals(Buffer.from(singleSrc.split(',')[1],'base64')));
+   if(width===1440&&process.env.LESSON_RECAP_SINGLE_OUTPUT)await fs.writeFile(process.env.LESSON_RECAP_SINGLE_OUTPUT,singleData);
    await p.close();
    console.log('PASS',width,'px dated and undated share, aligned badges, student switch, identical exports');
   }
