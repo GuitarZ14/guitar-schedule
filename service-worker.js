@@ -3,7 +3,7 @@
  *       JSONBin 备份接口始终走网络（不缓存，避免脏数据）。
  * 更新：改 CACHE 版本号即可让旧缓存失效。
  */
-const CACHE = 'guitar-wb-v112-cancel-week-v1';
+const CACHE = 'guitar-wb-v113-workbench-settings-v1';
 
 // 应用外壳（缓存这些即可离线运行；任意文件缺失也不阻断安装）
 const SHELL = [
@@ -18,6 +18,7 @@ const SHELL = [
   './teaching-lesson-balance.js?v=20261112-package-v1',
   './teaching-student-status.js?v=20261112-status-v1',
   './teaching-status-view.js?v=20261112-status-v1',
+  './teaching-preferences.js?v=20261212-workbench-settings-v1',
   './teaching-balances.js?v=20261212-student-name-v1',
   './teaching-package-actions.js?v=20261112-package-v1',
   './teaching-package-dialog.js?v=20261112-package-v1',

@@ -580,6 +580,18 @@
   .cancel-week-dialog ul{padding-inline-start:20px;max-height:28vh;overflow:auto;font-size:13px;}
   .cancel-week-dialog li{margin:6px 0;overflow-wrap:anywhere;}
   @media(max-width:860px),(hover:none){#view-week .dhead-cancel-week{opacity:1;}}
+  .teaching-settings{display:grid;gap:16px;max-width:960px;margin:0 auto;}
+  .teaching-settings h2,.student-fee-summary h3{margin:0 0 8px;}
+  .teaching-settings p,.student-fee-summary p{font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0 14px;}
+  .teaching-duration-grid,.teaching-rate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;}
+  .teaching-duration-grid label,.teaching-rate-grid label{display:grid;gap:6px;font-size:13px;}
+  .teaching-duration-grid label>span{display:flex;gap:7px;align-items:center;}
+  .teaching-duration-grid input,.teaching-rate-grid :is(input,select){width:100%;min-width:0;}
+  .teaching-settings-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0;}
+  .teaching-settings details,.student-fee-summary details{font-size:13px;margin:8px 0 10px;}
+  .teaching-settings details li,.student-fee-summary details li{margin:6px 0;}
+  .student-fee-summary strong{font-size:23px;color:var(--text);}
+  .bottomnav button[data-tab="settings"]{min-width:0;}
 </style>
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
@@ -628,6 +640,7 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
       <button class="nav-item" data-tab="salary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>工资统计
       </button>
+      <button type="button" class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16M8 5v4M16 10v4M10 15v4"/></svg>设置</button>
     </nav>
     <div class="remind-card" id="remindCard">
       <div class="remind-head">
@@ -692,6 +705,7 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
           <section id="view-homework" class="view" hidden></section>
           <section id="view-stats" class="view" hidden></section>
           <section id="view-salary" class="view" hidden></section>
+          <section id="view-settings" class="view" hidden></section>
         </main>
         <aside id="pendingBar" aria-label="待上课程"></aside>
       </div>
@@ -712,6 +726,7 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
     <button data-tab="salary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>工资
     </button>
+    <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16M8 5v4M16 10v4M10 15v4"/></svg>设置</button>
   </nav>
 </div>
 <input type="file" id="fileImport" accept="application/json" hidden>
@@ -1034,6 +1049,7 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
 <script src="./teaching-lesson-balance.js?v=20261112-package-v1"></script>
 <script src="./teaching-student-status.js?v=20261112-status-v1"></script>
 <script src="./teaching-status-view.js?v=20261112-status-v1"></script>
+<script src="./teaching-preferences.js?v=20261212-workbench-settings-v1"></script>
 <script src="./teaching-balances.js?v=20261212-student-name-v1"></script>
 <script>
 "use strict";
@@ -1127,7 +1143,12 @@ function trialBadge(c){
 }
 
 /* ===== 可配置参数 ===== */
-const DEFAULT_COURSE_DURATION = 50; // 默认课程时长（分钟），改这里即可全局调整
+const DEFAULT_COURSE_DURATION = 50;
+const TEACHING_PREFS_KEY = 'wb_guitar_private_teaching_preferences_v1';
+const COURSE_DURATION_LABELS={regular:'常规课',online:'网课',trial:'体验课',home:'上门教学'};
+function readTeachingPrefs(){return window.TeachingPreferences.read(localStorage,TEACHING_PREFS_KEY);}
+function defaultLessonMinutes(type){return window.TeachingPreferences.duration(readTeachingPrefs(),type);}
+function saveTeachingPrefs(prefs){localStorage.setItem(TEACHING_PREFS_KEY,JSON.stringify(prefs));}
 
 /* ===== 时间工具 ===== */
 function addMinutes(timeStr, minutes){
@@ -1155,7 +1176,7 @@ function updateCourseDurDisplay(){
    提到模块级是为了可被测试直接抽取做行为验证（见 tests/stu-table.test.js 第 8 组）。 */
 function syncEndFromStart(){
   const s=document.getElementById('fStart').value;
-  if(s) document.getElementById('fEnd').value = addMinutes(s, DEFAULT_COURSE_DURATION);
+  if(s) document.getElementById('fEnd').value = addMinutes(s,defaultLessonMinutes(courseFormType));
   updateCourseDurDisplay();
 }
 
@@ -2269,6 +2290,91 @@ function salaryUpdate(val, box, month){
 
 let salaryRenderedMonth = '';
 const incomeEditBaselines=new Map();
+function formatStudentFee(cents){return '¥'+(cents/100).toFixed(2).replace(/\.00$/,'');}
+function refreshStudentFeeHistory(form){
+  const id=form.elements.student.value, date=form.elements.date.value;
+  const prefs=readTeachingPrefs(), rows=prefs.rates[id]||[];
+  const active=window.TeachingPreferences.rateOn(prefs,id,date);
+  const hint=form.querySelector('[data-rate-current]');
+  hint.textContent=!id?'请选择一位学员。':active===null?'该日期尚未设置单价。':'该日期按 '+formatStudentFee(active)+' / 节计算。';
+  const history=form.querySelector('[data-rate-history]');
+  history.textContent='';
+  for(const row of [...rows].reverse()){
+    const li=document.createElement('li');
+    li.textContent=row.date+' 起 · '+(row.cents===null?'不计入课费估算':formatStudentFee(row.cents)+' / 节');
+    history.append(li);
+  }
+}
+function renderTeachingSettings(){
+  const view=document.getElementById('view-settings'), model=window.TeachingPreferences;
+  if(!view.querySelector('#teachingDurationForm')){
+    const prefs=readTeachingPrefs();
+    view.innerHTML='<div class="teaching-settings">'
+      +'<form id="teachingDurationForm" class="salary-card" novalidate><h2>默认上课时长</h2>'
+      +'<p>新排课或切换课程类型时自动带入。你仍可以手动改结束时间，已排好的课程不会被改动。</p>'
+      +'<div class="teaching-duration-grid">'+model.types.map(t=>'<label>'+COURSE_DURATION_LABELS[t]+'<span><input type="number" name="'+t+'" min="1" max="720" step="1" value="'+prefs.durations[t]+'"> 分钟</span></label>').join('')+'</div>'
+      +'<div class="teaching-settings-actions"><button type="submit" class="primary">保存时长</button><span role="status"></span></div></form>'
+      +'<form id="teachingStudentFeeForm" class="salary-card" novalidate><h2>学员每节课收费</h2>'
+      +'<p>按学员和生效日期记录单价。工资统计另列常规课课费估算，不与固定工资、加班费相加，也不代表实际收款。</p>'
+      +'<div class="teaching-rate-grid"><label>学员<select name="student" aria-label="选择学员"></select></label>'
+      +'<label>每节收费（元）<input name="amount" type="number" min="0" max="100000" step="0.01" placeholder="例如 120"></label>'
+      +'<label>生效日期<input name="date" type="date" value="'+esc(todayStr())+'"></label></div>'
+      +'<p data-rate-current></p><div class="teaching-settings-actions"><button type="submit" class="primary" value="price">保存单价</button><button type="submit" value="clear">从此日停止计费</button><span role="status"></span></div>'
+      +'<details><summary>查看该学员的单价历史</summary><ul data-rate-history></ul></details></form>'
+      +'<p class="teaching-settings-local">本页设置仅保存在当前工作台，不同步给学员或其他设备。</p></div>';
+    const durations=view.querySelector('#teachingDurationForm');
+    durations.onsubmit=e=>{
+      e.preventDefault();const status=durations.querySelector('[role=status]');
+      try{
+        const values=Object.fromEntries(model.types.map(t=>[t,durations.elements.namedItem(t).value]));
+        saveTeachingPrefs(model.setDurations(readTeachingPrefs(),values));
+        status.textContent='默认时长已保存。';
+      }catch(error){status.textContent=error.message||'无法保存设置。';}
+    };
+    const fee=view.querySelector('#teachingStudentFeeForm');
+    const loadRate=()=>{
+      const id=fee.elements.student.value,date=fee.elements.date.value;
+      const cents=model.rateOn(readTeachingPrefs(),id,date);
+      fee.elements.amount.value=cents===null?'':String(cents/100);
+      refreshStudentFeeHistory(fee);
+    };
+    fee.elements.student.onchange=loadRate;
+    fee.elements.date.onchange=loadRate;
+    fee.onsubmit=e=>{
+      e.preventDefault();const status=fee.querySelector('[role=status]');
+      const id=fee.elements.student.value,date=fee.elements.date.value;
+      try{
+        if(!students.some(s=>s.id===id))throw new Error('请选择一位学员。');
+        if(e.submitter?.value==='clear'){
+          if(model.rateOn(readTeachingPrefs(),id,date)===null)throw new Error('该日期没有要停止的单价。');
+          if(!window.confirm('从 '+date+' 起停止按此单价计费？更早的课程不变。'))return;
+        }
+        const cents=e.submitter?.value==='clear'?null:model.toCents(fee.elements.amount.value);
+        saveTeachingPrefs(model.setRate(readTeachingPrefs(),id,date,cents));
+        loadRate();status.textContent='收费设置已保存。';
+      }catch(error){status.textContent=error.message||'无法保存设置。';}
+    };
+  }
+  // Background sync may refresh the roster while the teacher is typing; don't replace either form.
+  const roster=students.slice().sort((a,b)=>a.name.localeCompare(b.name,'zh')||a.id.localeCompare(b.id));
+  const fee=view.querySelector('#teachingStudentFeeForm'), select=fee.elements.student;
+  const markup='<option value="">请选择学员</option>'+roster.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+  const prior=select.value;
+  if(select.dataset.roster!==markup){
+    select.innerHTML=markup;select.dataset.roster=markup;
+    if(roster.some(s=>s.id===prior))select.value=prior;
+    else {select.value='';fee.elements.amount.value='';}
+    refreshStudentFeeHistory(fee);
+  }
+}
+function studentFeeSummary(ym){
+  const {total,priced,unpriced,rows}=window.TeachingPreferences.feesForMonth(readTeachingPrefs(),courses,ym,todayStr(),countsForSalary);
+  return '<section class="salary-card student-fee-summary" aria-label="按学员收费估算"><h3>按学员收费估算</h3>'
+    +'<p>按已上常规课及上课当天适用的单价估算。与固定工资分开，不计未设单价的课程。</p>'
+    +'<p><strong data-student-fee-total>'+formatStudentFee(total)+'</strong> · '+priced+' 节已设单价 · '+unpriced+' 节未设单价</p>'
+    +(rows.length?'<details><summary>查看学员明细</summary><ul>'+rows.map(row=>'<li>'+esc(studentName(row.id))+' · '+row.priced+' 节 · '+formatStudentFee(row.total)+(row.unpriced?'（另有 '+row.unpriced+' 节未设单价）':'')+'</li>').join('')+'</ul></details>':'')
+    +'<button type="button" class="tbtn" data-open-teaching-settings>设置学员收费</button></section>';
+}
 function renderSalary(options={}){
   const today=todayStr();
   salaryMonth = salaryMonth || today.slice(0,7);
@@ -2327,6 +2433,7 @@ function renderSalary(options={}){
     +'<div class="salary-note">统计范围：<b>'+ym+'-01 ~ '+endDay+'</b>｜仅计「已完成」课时｜结果 <b>'+auto+'</b> 节（该月已完成总计 '+monthTotalDone+' 节，与统计页一致）</div></div>';
   /* 结果卡片 */
   html+='<div class="salary-card salary-result" id="salaryResultBox"></div>';
+  html+=studentFeeSummary(ym);
   /* 额外收入备注（按所选月份过滤，归属依据=业务发生日期） */
   const ei=loadExtraIncome().filter(i=>monthOf(i)===ym).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const eiTotal=ei.reduce((s,i)=>s+(Number(i.amount)||0),0);
@@ -2393,6 +2500,7 @@ function renderSalary(options={}){
   html+='</div>';
 
   const v=document.getElementById('view-salary'); v.innerHTML=html;
+  v.querySelector('[data-open-teaching-settings]').onclick=()=>{currentTab='settings';render();};
   salaryRenderedMonth=ym;
   if(draft){
     [['eiDesc',draft.desc],['eiAmt',draft.amount],['eiDate',draft.date]].forEach(([id,value])=>{
@@ -2726,7 +2834,7 @@ function openCourseModal(id){
     syncStudentSearchFromSelect();
     document.getElementById('fDate').value=lastClickedDate || todayStr();
     document.getElementById('fStart').value='16:00';
-    document.getElementById('fEnd').value=addMinutes('16:00', DEFAULT_COURSE_DURATION);
+    document.getElementById('fEnd').value=addMinutes('16:00',defaultLessonMinutes('regular'));
     document.getElementById('fNote').value='';
     fillCourseFeedback({});
     setRadio('fStatus', 'planned');
@@ -2947,7 +3055,7 @@ function syncDayTimes(){
       row=document.createElement('div');
       row.className='day-time-row';
       row.dataset.day=d;
-      const start='16:00', end=addMinutes(start, DEFAULT_COURSE_DURATION);
+      const start='16:00', end=addMinutes(start,defaultLessonMinutes('regular'));
       row.innerHTML='<span class="day-label">'+DAY_NAMES[Number(d)]+'</span>'
         +'<input type="time" class="dt-start" value="'+start+'" placeholder="开始">'
         +'<span style="color:var(--muted);font-size:13px">~</span>'
@@ -3617,11 +3725,12 @@ function switchTab(){
   document.getElementById('view-homework').hidden=currentTab!=='homework';
   document.getElementById('view-stats').hidden=currentTab!=='stats';
   document.getElementById('view-salary').hidden=currentTab!=='salary';
+  document.getElementById('view-settings').hidden=currentTab!=='settings';
   // 顶栏控件仅在「课表」页显示；同步移动端标题
   const onWeek = currentTab==='week';
   const topCtrl=document.getElementById('topCtrl'); if(topCtrl) topCtrl.style.display = onWeek?'':'none';
   const topAdd=document.getElementById('topAdd'); if(topAdd) topAdd.style.display = onWeek?'inline-flex':'none';
-  const tt=document.getElementById('topTitle'); if(tt) tt.textContent = ({week:'课程安排',edit:'学员管理',homework:'课程作业',stats:'月度统计',salary:'工资统计'})[currentTab]||'';
+  const tt=document.getElementById('topTitle'); if(tt) tt.textContent = ({week:'课程安排',edit:'学员管理',homework:'课程作业',stats:'月度统计',salary:'工资统计',settings:'设置'})[currentTab]||'';
 }
 function renderWorkspaceSummary(){
   const el=document.getElementById('workspaceSummary');
@@ -3656,6 +3765,7 @@ function render(){
   else if(currentTab==='edit') renderEdit();
   else if(currentTab==='homework') window.TeachingHomeworkPage.render(document.getElementById('view-homework'),courses,students);
   else if(currentTab==='salary') renderSalary();
+  else if(currentTab==='settings') renderTeachingSettings();
   else renderStats();
 }
 
@@ -3754,7 +3864,7 @@ function init(){
   // 课程类型分段控件：常规课 / 体验课 / 网课 / 上门教学（仅新增/编辑课程弹窗）
   document.getElementById('fCourseType').onclick=(e)=>{
     const b=e.target.closest('.seg-btn');
-    if(b) setCourseType(b.dataset.type);
+    if(b && b.dataset.type!==courseFormType){setCourseType(b.dataset.type);syncEndFromStart();}
   };
   // student modal events
   document.getElementById('lessonDate').onchange=e=>openStudentDetail(lessonStudentId,e.target.value||todayStr());
@@ -3817,7 +3927,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-cancel-week-v1';
+const APP_VERSION = '20261212-workbench-settings-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */

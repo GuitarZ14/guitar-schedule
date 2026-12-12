@@ -344,13 +344,13 @@ t('体验课校验：仅要求姓名非空，不做名单校验', () => {
 
 console.log('\n=== 8. 课程弹窗「开始 → 结束」自动时长 ===');
 const addMinutes = new Function(extractFn('addMinutes') + '\nreturn addMinutes;')();
-const buildSync = new Function('document', 'addMinutes', 'updateCourseDurDisplay', 'DEFAULT_COURSE_DURATION',
+const buildSync = new Function('document', 'addMinutes', 'updateCourseDurDisplay', 'defaultLessonMinutes', 'courseFormType',
   extractFn('syncEndFromStart') + '\nreturn syncEndFromStart;');
 function makeDom(start, end) {
   const nodes = { fStart:{value:start}, fEnd:{value:end}, courseDurDisplay:{textContent:''} };
   return { nodes, doc: { getElementById: id => nodes[id] || null } };
 }
-const mkSync = (nodes, doc) => buildSync(doc, addMinutes, () => {}, 50);
+const mkSync = (nodes, doc, type='regular') => buildSync(doc, addMinutes, () => {}, t=>({regular:50,online:60,trial:30,home:50})[t], type);
 
 t('addMinutes：开始 + 50 分钟', () => {
   ok(addMinutes('20:00', 50) === '20:50', '实际 ' + addMinutes('20:00', 50));
@@ -366,6 +366,13 @@ t('改开始 → 结束自动 = 开始 + 50 分钟', () => {
   mkSync(nodes, doc)();
   ok(nodes.fEnd.value === '20:50', '结束应为 20:50，实际 ' + nodes.fEnd.value);
   ok(nodes.courseDurDisplay.textContent === '', '本用例的时长显示为桩函数，不应有内容');
+});
+t('网课和体验课使用各自时长', () => {
+  const { nodes, doc } = makeDom('10:00', '16:50');
+  mkSync(nodes, doc, 'online')();
+  ok(nodes.fEnd.value === '11:00', '网课应为60分钟');
+  mkSync(nodes, doc, 'trial')();
+  ok(nodes.fEnd.value === '10:30', '体验课应为30分钟');
 });
 t('开始为空时不动结束时间', () => {
   const { nodes, doc } = makeDom('', '16:50');
@@ -401,7 +408,7 @@ t('结束时间变动仍会刷新「课时」显示', () => {
 t('新增课程的默认值：开始 16:00、结束 16:50', () => {
   const body = extractFn('openCourseModal');
   ok(body.indexOf("fStart').value='16:00'") >= 0, '默认开始应为 16:00');
-  ok(body.indexOf("addMinutes('16:00', DEFAULT_COURSE_DURATION)") >= 0, '默认结束应为 开始+默认时长');
+  ok(body.indexOf("addMinutes('16:00',defaultLessonMinutes('regular'))") >= 0, '默认结束应为 开始+默认时长');
 });
 
 console.log('\n=== 9. 课程学员搜索选择器 ===');
