@@ -571,6 +571,15 @@
     white-space:nowrap;
     display:inline-block;
   }
+  #view-week .daycol .dh{grid-template-rows:auto minmax(26px,auto);}
+  #view-week .dhead-actions{grid-row:2;grid-column:1/-1;display:flex;align-items:center;gap:6px;min-width:0;}
+  #view-week .dhead-actions .dhead-copy{flex:none;min-height:24px;}
+  #view-week .dhead-cancel-week{min-width:0;min-height:24px;line-height:1.25;font-size:10px;text-align:left;color:#8e473c;background:transparent;border:0;padding:2px 0;opacity:0;}
+  #view-week .daycol:hover .dhead-cancel-week,#view-week .daycol:focus-within .dhead-cancel-week{opacity:1;}
+  #view-week .dhead-cancel-week:hover{text-decoration:underline;}
+  .cancel-week-dialog ul{padding-inline-start:20px;max-height:28vh;overflow:auto;font-size:13px;}
+  .cancel-week-dialog li{margin:6px 0;overflow-wrap:anywhere;}
+  @media(max-width:860px),(hover:none){#view-week .dhead-cancel-week{opacity:1;}}
 </style>
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
@@ -832,7 +841,7 @@ label.hw-inline-task{cursor:pointer}.hw-inline-task>span:first-of-type{flex:1;mi
       <div class="cw-layout"><div class="cw-main" id="courseProgressMain"></div><aside class="cw-side" id="courseProgressSide"></aside></div>
     </section></div>
     <div class="sheet-actions course-actions" id="courseActions">
-      <button type="button" id="courseDelete" class="danger">删除</button>
+      <button type="button" id="courseDelete" class="danger">取消课程</button>
       <button type="button" id="courseScheduleVisibility" hidden>仅隐藏周课表</button>
       <span class="spacer"></span>
       <button type="button" id="courseSave">保存</button>
@@ -1400,12 +1409,113 @@ function courseCardHTML(c){
 function courseSurname(c){
   return Array.from(String(courseWho(c)||'').trim())[0]||'—';
 }
+// A week-wide action uses the week currently displayed, not the clicked day.
+function plannedWeekCourses(start){
+  const end=ymd(addDays(parseYMD(start),6));
+  return courses.filter(c=>c.date>=start && c.date<=end && c.status==='planned' && !c.hiddenFromSchedule)
+    .sort((a,b)=>(a.date+a.start+a.id).localeCompare(b.date+b.start+b.id));
+}
+function saveCourseCancellations(reviewed){
+  const core=window.TeachingCore, old=courses, chosen=new Set(reviewed.map(c=>c.id));
+  const matching=old.filter(c=>chosen.has(c.id));
+  if(!reviewed.length||chosen.size!==reviewed.length||matching.length!==chosen.size||matching.some(c=>c.status!=='planned')) throw new Error('待上课程已变化，未取消任何课程。');
+  const at=new Date().toISOString();
+  const changed=old.map(c=>{
+    if(!chosen.has(c.id)) return c;
+    const next={...c,status:'cancelled',leaveReason:'',attendanceUpdatedAt:at,
+      attendanceHistory:(Array.isArray(c.attendanceHistory)?c.attendanceHistory:[]).slice(-19)
+        .concat([{from:'planned',to:'cancelled',at,source:'desktop'}])};
+    core.validate('courses',next);
+    return next;
+  });
+  courses=changed;
+  try{saveCourses();}catch(e){courses=old;throw e;}
+}
+function openCancelSingleCourse(){
+  const id=editingCourseId, initial=courses.find(c=>c.id===id);
+  const modal=document.getElementById('courseModal');
+  if(!initial||initial.status!=='planned'||modal.hidden||document.getElementById('cancelCourseDialog')) return;
+  const core=window.TeachingCore, reviewed=core.clone(initial);
+  const dialog=document.createElement('dialog');
+  dialog.id='cancelCourseDialog';dialog.className='status-dialog cancel-week-dialog';
+  dialog.setAttribute('aria-labelledby','cancelCourseTitle');
+  dialog.innerHTML='<h3 id="cancelCourseTitle">取消这节课？</h3>'
+    +'<p><strong>'+esc(courseWho(initial))+'</strong> · '+esc(initial.date+' '+initial.start+'–'+initial.end)+'</p>'
+    +'<p>确认后从排课中移除，原记录保留。此操作不会保存表单里的其他修改。</p>'
+    +'<p class="status-error" role="alert"></p><div class="status-actions">'
+    +'<button type="button" data-keep-course>返回</button><button type="button" class="primary" data-confirm-course>确认取消</button></div>';
+  const keep=dialog.querySelector('[data-keep-course]'), confirm=dialog.querySelector('[data-confirm-course]');
+  const report=msg=>{dialog.querySelector('[role="alert"]').textContent=msg;};
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    if(!modal.hidden)document.getElementById('courseDelete').focus({preventScroll:true});
+    else document.querySelector('#view-week .schedule-cancelled summary, #addRepeat')?.focus({preventScroll:true});
+  },{once:true});
+  keep.onclick=()=>dialog.close();
+  confirm.onclick=()=>{
+    const latest=courses.find(c=>c.id===id);
+    if(modal.hidden||editingCourseId!==id||!latest||!core.same(latest,reviewed)){
+      report('课程已在另一处更新，请关闭窗口后重新核对。');confirm.disabled=true;return;
+    }
+    try{saveCourseCancellations([reviewed]);}
+    catch(e){report('未能保存：'+e.message);return;}
+    confirm.disabled=true;dialog.close();closeCourseModal();render();
+    showToast('已在本机取消这节课，可在周课表底部恢复');
+  };
+  document.body.append(dialog);dialog.showModal();keep.focus();
+}
+function openCancelWeekDialog(){
+  if(filterStudent || currentTab!=='week' || viewMode!=='week' || document.getElementById('cancelWeekDialog')) return;
+  const start=weekStart, end=ymd(addDays(parseYMD(start),6)), rows=plannedWeekCourses(start);
+  if(!rows.length) return;
+  if(rows.length>1000){ showToast('待上课程超过一次可处理的上限，请逐节调整。'); return; }
+  const core=window.TeachingCore;
+  const reviewed=core.clone(rows);
+  const dialog=document.createElement('dialog');
+  dialog.id='cancelWeekDialog';
+  dialog.className='status-dialog cancel-week-dialog';
+  dialog.setAttribute('aria-labelledby','cancelWeekTitle');
+  const origin=document.activeElement;
+  const triggerDay=origin?.dataset.cancelWeek;
+  dialog.innerHTML='<h3 id="cancelWeekTitle">取消所选周的待上课程？</h3>'
+    +'<p><strong>'+esc(start)+' 至 '+esc(end)+'</strong>，共 <strong>'+rows.length+' 节待上课程</strong>。</p>'
+    +'<p>已上、请假、已取消及隐藏的课程不变。取消后可在周课表底部逐节恢复。</p>'
+    +'<details><summary>查看将取消的课程</summary><ul>'+rows.map(c=>'<li>'+esc(c.date+' · '+c.start+'–'+c.end+' · '+courseWho(c))+'</li>').join('')+'</ul></details>'
+    +'<p class="status-error" role="alert"></p><div class="status-actions">'
+    +'<button type="button" data-keep-week>返回</button><button type="button" class="primary" data-confirm-week>确认取消 '+rows.length+' 节</button></div>';
+  const error=dialog.querySelector('[role="alert"]');
+  const keep=dialog.querySelector('[data-keep-week]');
+  const confirm=dialog.querySelector('[data-confirm-week]');
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    const next=origin?.isConnected?origin:(triggerDay?document.querySelector('[data-cancel-week="'+triggerDay+'"]'):null);
+    if(next&&!next.disabled)next.focus({preventScroll:true});
+    else document.querySelector('#view-week .schedule-cancelled summary, #addRepeat')?.focus({preventScroll:true});
+  },{once:true});
+  keep.onclick=()=>dialog.close();
+  confirm.onclick=()=>{
+    const actual=plannedWeekCourses(start);
+    if(currentTab!=='week'||viewMode!=='week'||weekStart!==start||filterStudent||!core.same(reviewed,actual)){
+      error.textContent='课表或筛选已变化。请关闭窗口，重新核对后再取消。';
+      confirm.disabled=true;
+      return;
+    }
+    try{saveCourseCancellations(actual);}
+    catch(e){error.textContent='未能保存：'+e.message;return;}
+    confirm.disabled=true;
+    dialog.close();
+    render();
+    showToast('已在本机取消 '+actual.length+' 节待上课程，可在课表底部恢复');
+  };
+  document.body.append(dialog); dialog.showModal(); keep.focus();
+}
 function renderWeek(){
   const mon=parseYMD(weekStart);
   const sun=addDays(mon,6);
   const range = mon.getFullYear()+'年 '+(mon.getMonth()+1)+'.'+mon.getDate()+' – '+(sun.getMonth()+1)+'.'+sun.getDate();
   const rangeEl=document.getElementById('navRange'); if(rangeEl) rangeEl.textContent=range;
   const today=todayStr();
+  const canCancelWeek=!filterStudent && plannedWeekCourses(weekStart).length>0;
   let html='<div class="schedule-panel"><div class="schedule-heading"><h2>周课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div><button id="addRepeat" class="schedule-repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5"/><path d="M4 12V7l5 5"/></svg>重复排课</button></div></div><div class="weekgrid">';
   for(let i=0;i<7;i++){
     const day=addDays(mon,i);
@@ -1414,7 +1524,8 @@ function renderWeek(){
     const list=courses.filter(c=>c.date===ds && c.status!=='cancelled' && !c.hiddenFromSchedule && (!filterStudent||c.studentId===filterStudent)).sort((a,b)=>a.start.localeCompare(b.start));
     const dhAdd = '<button class="dhead-add" data-addday="'+ds+'" title="新增课程">+</button>';
     const dhCopy = list.length ? '<button class="dhead-copy" data-copyday="'+ds+'" title="只复制学员、乐器和上课时间到下周">复制排课</button>' : '';
-    html+='<div class="daycol'+(isToday?' today':'')+'" data-date="'+ds+'"><div class="dh">'+dhAdd+'<div class="dh-date"><b>'+day.getDate()+'</b>周'+WEEKDAYS[i]+'</div>'+dhCopy+'</div>';
+    const dhCancel=canCancelWeek?'<button type="button" class="dhead-cancel-week" data-cancel-week="'+ds+'" title="仅取消这周未隐藏的待上课程">一键取消本周课程</button>':'';
+    html+='<div class="daycol'+(isToday?' today':'')+'" data-date="'+ds+'"><div class="dh">'+dhAdd+'<div class="dh-date"><b>'+day.getDate()+'</b>周'+WEEKDAYS[i]+'</div>'+(dhCopy?'<div class="dhead-actions">'+dhCopy+dhCancel+'</div>':'')+'</div>';
     if(!list.length){ html+='<div class="none">暂无课程</div>'; }
     list.forEach(c=>{ html+=courseCardHTML(c); });
     html+='</div>';
@@ -1443,6 +1554,7 @@ function renderWeek(){
   v.querySelectorAll('[data-open-cancelled]').forEach(el=>el.onclick=()=>openCourseModal(el.dataset.openCancelled));
   v.querySelectorAll('[data-addday]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); lastClickedDate=b.dataset.addday; openCourseModal(null); });
   v.querySelectorAll('[data-copyday]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openCopyDayModal(b.dataset.copyday); });
+  v.querySelectorAll('[data-cancel-week]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCancelWeekDialog();});
   document.getElementById('addRepeat').onclick=openRepeatModal;
 }
 // 月视图：按自然月展示，课程仅显示时间与学员姓氏。
@@ -2472,7 +2584,7 @@ function modalAllowsBackdropClose(m){
 function shouldCloseModalOnEscape(e){
   const t=e.target, tag=t&&t.tagName;
   const editing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable);
-  return e.key==='Escape' && !e.defaultPrevented && !e.isComposing && !editing;
+  return e.key==='Escape' && !e.defaultPrevented && !e.isComposing && !editing && !document.querySelector('.cancel-week-dialog[open]');
 }
 function fillStudentSelect(selId){
   const sel=document.getElementById(selId||'fStudent');
@@ -2602,8 +2714,7 @@ function openCourseModal(id){
     document.getElementById('fNote').value=c.note||'';
     fillCourseFeedback(c);
     setRadio('fStatus', c.status);
-    document.getElementById('courseDelete').style.display='';
-    document.getElementById('courseDelete').textContent='删除已禁用';
+    document.getElementById('courseDelete').style.display=c.status==='planned'?'':'none';
     const visibility=document.getElementById('courseScheduleVisibility');visibility.hidden=!['done','absent'].includes(c.status);visibility.textContent=c.hiddenFromSchedule?'恢复周课表显示':'仅隐藏周课表';
     document.getElementById('fTrialName').value=c.trialName||'';
     setCourseType(courseKind(c));
@@ -3627,7 +3738,7 @@ function init(){
     editingCourseBaseline=snapshotEditable(c);saveCourses();render();
     document.getElementById('courseScheduleVisibility').textContent=hide?'恢复周课表显示':'仅隐藏周课表';
   };
-  document.getElementById('courseDelete').onclick=()=>alert('已停止直接删除课程。关联的作业、验收及成长记录保留；未上课程可改为「取消」，已上课程可使用「仅隐藏周课表」。');
+  document.getElementById('courseDelete').onclick=openCancelSingleCourse;
   /* 开始时间变动 → 自动按默认时长推算结束时间；同时监听 input，
      让在时间选择器里调数值时就实时跟着变，不必等失焦（详见 syncEndFromStart 注释）。 */
   document.getElementById('fStart').addEventListener('change', syncEndFromStart);
@@ -3706,7 +3817,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-student-name-v1';
+const APP_VERSION = '20261212-cancel-week-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */
