@@ -165,8 +165,8 @@
   }
   function resolveConflicts(conflicts) {
     if (conflictOpen) return; conflictOpen = true;
-    const fieldsOnly = conflicts.length > 0 && conflicts.every(c => c.kind === 'courses' && c.fields);
-    const { d, close } = dialog(fieldsOnly ? '课程的同一项在两端修改' : '同一记录在两端修改');
+    const fieldsOnly = conflicts.length > 0 && conflicts.every(c => (c.kind === 'courses' && c.fields) || c.nameConflict);
+    const { d, close } = dialog(fieldsOnly ? '同一项目在两端修改' : '同一记录在两端修改');
     const explain = document.createElement('p');
     explain.textContent = fieldsOnly ? '下面只列有冲突的项目。选本机或云端，只会替换这些项目，其他改动会自动保留。' : '下面列出待确认的冲突。课程已列出的项目按字段处理，其他冲突仍按整条记录处理。';
     d.append(explain);
@@ -176,7 +176,11 @@
       const pre = document.createElement('pre'); pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;';
       pre.textContent = '本机：\n' + describe(c.local) + '\n\n云端：\n' + describe(c.remote);
       d.append(h);
-      if (c.kind === 'students' && c.local && c.remote) {
+      if (c.kind === 'students' && c.nameConflict) {
+        const comparison = document.createElement('p');
+        comparison.textContent = '学员名称 · 本机：' + c.local.name + '；云端：' + c.remote.name;
+        d.append(comparison);
+      } else if (c.kind === 'students' && c.local && c.remote) {
         const names = window.TeachingStudentStatus.labels;
         const comparison = document.createElement('p'); comparison.textContent = '本机状态：' + (names[c.local.stuStatus || 'active'] || '未知') + '；GuitarBuddy 状态：' + (names[c.remote.stuStatus || 'active'] || '未知');
         const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = '查看完整记录差异'; details.append(summary, pre); d.append(comparison, details);
@@ -201,7 +205,7 @@
         }
       } else d.append(pre);
     });
-    const accountConflict = conflicts.some(c => c.kind === 'students' &&
+    const accountConflict = conflicts.some(c => c.kind === 'students' && !c.localRenameOnly &&
       !core.same(c.local && c.local.lessonAccount || null, c.remote && c.remote.lessonAccount || null));
     if (accountConflict) {
       const warning = document.createElement('p');

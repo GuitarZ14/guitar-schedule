@@ -4,6 +4,8 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (core, status) {
   'use strict';
   const onlyStatus = (old, next) => old && next && core.same(status.withoutStatus(old), status.withoutStatus(next));
+  const withoutName = record => Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'name'));
+  const onlyName = (old, next) => old && next && next.name !== old.name && core.same(withoutName(old), withoutName(next));
   function confirmsOperation(op, saved) {
     if (core.same(op.data, saved)) return true;
     if (!op.data || !saved || !['students', 'courses'].includes(op.kind)) return false;
@@ -89,6 +91,18 @@
       }
       const old = base.students.find(s => s.id === c.id);
       if (c.kind !== 'students' || !old || !c.local || !c.remote) return true;
+      const renamedHere = onlyName(old, c.local), renamedThere = onlyName(old, c.remote);
+      if (renamedHere || renamedThere) {
+        const bothRenamed = c.local.name !== old.name && c.remote.name !== old.name;
+        if (bothRenamed && c.local.name !== c.remote.name) {
+          c.nameConflict = true;
+          c.localRenameOnly = renamedHere;
+          return true;
+        }
+        const value = renamedHere ? { ...c.remote, name: c.local.name } : { ...c.local, name: c.remote.name };
+        result.data.students = result.data.students.map(s => s.id === c.id ? value : s);
+        return false;
+      }
       let value;
       if (onlyStatus(old, c.local) && [status.current(old), status.current(c.local)].includes(status.current(c.remote))) value = { ...c.remote, stuStatus: status.current(c.local) };
       else if (onlyStatus(old, c.remote) && status.current(c.local) === status.current(old)) value = { ...c.local, stuStatus: status.current(c.remote) };
@@ -145,7 +159,12 @@
             chosen = combined.value;
           }
           const old = state.base.students.find(s => s.id === c.id);
-          if (c.kind === 'students' && chosen && c.local && c.remote && onlyStatus(old, c.local)) {
+          if (c.kind === 'students' && chosen && c.local && c.remote && (onlyName(old, c.local) || onlyName(old, c.remote))) {
+            // Only the conflicting name is chosen. Keep the other side's unrelated edits.
+            const otherFields = onlyName(old, c.local) ? c.remote : c.local;
+            chosen = { ...otherFields, name: chosen.name };
+          }
+          else if (c.kind === 'students' && chosen && c.local && c.remote && onlyStatus(old, c.local)) {
             // Resolve only the requested state; always retain the newest cloud
             // account/profile. Keep rejected local attempts as such in history.
             const localHistory = status.history(c.local).map(entry => status.history(old).some(e => e.id === entry.id) ? entry : { ...entry, outcome: 'discarded' });

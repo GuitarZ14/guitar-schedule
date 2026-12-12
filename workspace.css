@@ -12,6 +12,11 @@
 .balance-detail{background:#fff;border:1px solid var(--line);border-radius:0;position:sticky;top:20px;overflow:hidden;}
 .balance-detail header{padding:22px 22px 18px;}
 .balance-detail header h3{font-size:21px;margin:0 0 6px;}
+.balance-name-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:2px 0 4px;}
+.balance-detail header .balance-name-line h3{min-width:0;margin:0;overflow-wrap:anywhere;}
+.student-rename-button{flex:none;font-size:12px;line-height:1.4;padding:4px 8px;min-height:30px;white-space:nowrap;}
+.student-rename-dialog input{box-sizing:border-box;display:block;width:100%;margin-top:8px;}
+.student-rename-dialog .status-error:empty{display:none;}
 .balance-detail header>span:last-child{color:var(--muted);font-size:12px;}
 .balance-hero{margin:0 20px 20px;padding:18px;background:var(--primary-soft);border-radius:0;}
 .balance-hero>span{font-size:12px;color:var(--muted);}

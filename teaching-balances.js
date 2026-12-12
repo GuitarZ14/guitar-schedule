@@ -1,4 +1,4 @@
-/* Student package queries remain read-only; status changes use the existing student sync. */
+/* Profile and status edits use the existing student sync; package queries stay read-only. */
 (function () {
   'use strict';
   let syncState = 'disconnected', verified = false, syncedAt = null;
@@ -55,12 +55,71 @@
       body = '<dl class="balance-profile">' + [['课程类型', s.level], ['状态', (STU_STATUS[s.stuStatus] || STU_STATUS.active).txt], ['联系电话', s.phone], ['老师', s.teacher], ['备注', s.note]].map(([k,v]) => '<div><dt>' + k + '</dt><dd>' + esc(v || '—') + '</dd></div>').join('') + '</dl>';
     }
     const insightTab=tab==='growth'||tab==='binding';
-    return '<aside class="balance-detail" aria-label="学员详情"><header><span class="page-kicker">STUDENT PROFILE</span><h3>' + esc(s.name) + '</h3><span>' + esc(s.level || '吉他学员') + '</span></header>'
+    return '<aside class="balance-detail" aria-label="学员详情"><header><span class="page-kicker">STUDENT PROFILE</span><div class="balance-name-line"><h3>' + esc(s.name) + '</h3><button type="button" class="student-rename-button" data-student-rename>修改名称</button></div><span>' + esc(s.level || '吉他学员') + '</span></header>'
       + (insightTab ? '' : window.TeachingStudentStatusView.summary(s, syncState)
       + '<div class="balance-hero"><span>剩余课时</span><div>' + cell(b) + '</div><small>与 GuitarBuddy 使用同一份课包流水；未确认同步时禁止修改。</small></div>'
       + packageActions)
       + '<div class="balance-tabs" role="tablist" aria-label="学员详情分类">' + [['ledger','课时流水'],['courses','课程记录'],['profile','基本资料'],['growth','成长档案'],['binding','绑定状态'],['history','状态历史']].map(([key,label]) => '<button type="button" role="tab" data-balance-tab="' + key + '" aria-selected="' + (tab === key) + '">' + label + '</button>').join('') + '</div>'
       + '<div class="balance-body" role="tabpanel" aria-label="' + ({ledger:'课时流水',courses:'课程记录',profile:'基本资料',growth:'成长档案',binding:'绑定状态',history:'状态历史'})[tab] + '">' + body + '</div></aside>';
+  }
+  function openRename(id) {
+    const initial = students.find(s => s.id === id);
+    if (!initial || document.querySelector('.student-rename-dialog[open]')) return;
+    const originalName = initial.name;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'status-dialog student-rename-dialog';
+    dialog.setAttribute('aria-labelledby', 'studentRenameTitle');
+    dialog.innerHTML = '<form novalidate><h3 id="studentRenameTitle">修改学员名称</h3>'
+      + '<label>学员名称<input name="name" type="text" maxlength="80" autocomplete="off" required></label>'
+      + '<p>只改教师端学员档案名称，不更改学员账号昵称、课程、课时或绑定。</p>'
+      + '<p role="alert" class="status-error"></p><div class="status-actions">'
+      + '<button type="button" data-cancel-rename>取消</button><button type="submit" class="primary">保存名称</button></div></form>';
+    const form = dialog.querySelector('form');
+    const input = form.elements.name;
+    const error = dialog.querySelector('[role="alert"]');
+    input.value = originalName;
+    let composing = false;
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; });
+    input.addEventListener('input', () => { error.textContent = ''; input.removeAttribute('aria-invalid'); });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      document.querySelector('#balanceDetail [data-student-rename]')?.focus({preventScroll:true});
+    }, {once:true});
+    dialog.querySelector('[data-cancel-rename]').onclick = () => dialog.close();
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (composing) return;
+      const name = input.value.trim();
+      if (!name || name.length > 80) {
+        error.textContent = name ? '学员名称最多 80 个字符。' : '请输入学员名称。';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      const index = students.findIndex(s => s.id === id);
+      const latest = students[index];
+      if (!latest || latest.name !== originalName) {
+        error.textContent = '这位学员的名称已在另一处更新。请关闭此窗口后重新打开核对。';
+        return;
+      }
+      if (name === originalName) { dialog.close(); return; }
+      const next = {...latest, name};
+      try {
+        window.TeachingCore.validate('students', next);
+        students[index] = next;
+        try { saveStudents(); } catch (e) { students[index] = latest; throw e; }
+      } catch (e) {
+        error.textContent = '未能保存：' + e.message;
+        return;
+      }
+      dialog.close();
+      render();
+      showToast('学员名称已在本机保存');
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus(); input.select();
   }
   function bind(resetScroll) {
     const host = document.getElementById('balanceDetail');
@@ -81,6 +140,8 @@
       el.onclick = () => { tab = el.dataset.balanceTab; bind(true); };
       if (el.dataset.balanceTab === focusedTab) el.focus({preventScroll:true});
     });
+    const rename = host.querySelector('[data-student-rename]');
+    if (rename) rename.onclick = () => openRename(selectedId);
     const picker = host.querySelector('[data-student-status]');
     if (picker) picker.onchange = () => { const to = picker.value; picker.value = students.find(s => s.id === selectedId)?.stuStatus || 'active'; window.TeachingStudentStatusView.open(selectedId, to); };
     host.querySelectorAll('[data-package-action]').forEach(button => {

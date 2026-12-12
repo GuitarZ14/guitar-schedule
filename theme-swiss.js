@@ -58,13 +58,13 @@
     if (t.closest('.sw-drawer-close')) return;
     var trigger = t.closest('[data-stu-view]');
     if (trigger) { open(trigger); return; }
-    if (t.closest('#balanceDetail')) return;
+    if (t.closest('#balanceDetail, .student-rename-dialog')) return;
     if (t.closest('[data-tab]')) { close(false); return; }
     if (isOpen()) close(false);
   }, true);
 
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !isOpen()) return;
+    if (e.key !== 'Escape' || !isOpen() || document.querySelector('.student-rename-dialog[open]')) return;
     e.stopPropagation();
     close(true);
   }, true);

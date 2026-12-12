@@ -3,7 +3,7 @@
  *       JSONBin 备份接口始终走网络（不缓存，避免脏数据）。
  * 更新：改 CACHE 版本号即可让旧缓存失效。
  */
-const CACHE = 'guitar-wb-v110-single-share-v1';
+const CACHE = 'guitar-wb-v111-student-name-v1';
 
 // 应用外壳（缓存这些即可离线运行；任意文件缺失也不阻断安装）
 const SHELL = [
@@ -18,11 +18,11 @@ const SHELL = [
   './teaching-lesson-balance.js?v=20261112-package-v1',
   './teaching-student-status.js?v=20261112-status-v1',
   './teaching-status-view.js?v=20261112-status-v1',
-  './teaching-balances.js?v=20261112-insights-v1',
+  './teaching-balances.js?v=20261212-student-name-v1',
   './teaching-package-actions.js?v=20261112-package-v1',
   './teaching-package-dialog.js?v=20261112-package-v1',
-  './teaching-sync.js?v=20261210-homework-connect-1',
-  './teaching-desktop.js?v=20261210-homework-connect-1',
+  './teaching-sync.js?v=20261212-student-name-v1',
+  './teaching-desktop.js?v=20261212-student-name-v1',
   './teaching-reminders.js?v=20261112-v1',
   './teaching-student-insights.js?v=20261112-v1',
   './teaching-student-detail.js?v=20261117-schedule-v1',
@@ -35,10 +35,10 @@ const SHELL = [
   './teaching-homework-index.js?v=20261206-homework-inline-v1',
   './teaching-homework-inline.js?v=20261206-homework-inline-v1',
   './teaching-homework.js?v=20261206-homework-inline-v1',
-  './workspace.css?v=20261209-lesson-recap-4',
+  './workspace.css?v=20261212-student-name-v1',
   './geist-fonts.css?v=20261122-dedup-cancelled-v1',
   './theme-warm.css?v=20261211-warm-workbench-v1',
-  './theme-swiss.js?v=20261122-dedup-cancelled-v1',
+  './theme-swiss.js?v=20261212-student-name-v1',
   './manifest.webmanifest',
   './icon.svg',
   './icons/icon-16.png',
