@@ -596,7 +596,7 @@
 <link rel="stylesheet" href="./workspace.css?v=20261212-student-name-v1">
 <link rel="stylesheet" href="./teaching-course-workspace.css?v=20261122-swiss-stage1">
 <link rel="stylesheet" href="./geist-fonts.css?v=20261122-dedup-cancelled-v1">
-<link rel="stylesheet" href="./theme-warm.css?v=20261212-schedule-privacy-v2">
+<link rel="stylesheet" href="./theme-warm.css?v=20261214-responsive-regular-stats-v1">
 
 <style>
 .hw-inline-student{border:1px solid var(--line,#ddd);border-radius:10px;margin:0 0 12px;min-width:0;background:var(--card,#fff)}
@@ -1112,7 +1112,7 @@ function studentColor(id){ const s=students.find(x=>x.id===id); return (s&&s.col
    全站以 courseKey() 作为分组/统计键（体验课用 'T|姓名' 前缀，与学员 id 空间隔离），
    以 courseWho() / courseColor() 取显示名与颜色 —— 避免新增一处漏改就显示「已删学员」。
    工资口径：countDoneInMonth / countMonthDoneToToday / getSalaryMonths 显式排除体验课
-   （不计入 66 节阈值），但课表与月度统计照常展示。 */
+   （不计入 66 节阈值）；课表仍保留所有课种。 */
 const TRIAL_COLOR='#B07A3F';          // 体验课统一木棕，与学员 12 分色区分
 const TRIAL_KEY_PREFIX='T|';
 function isTrialCourse(c){ return !!(c && (c.isTrial || c.courseType==='trial')); }
@@ -1572,7 +1572,7 @@ function renderWeek(){
   const rangeEl=document.getElementById('navRange'); if(rangeEl) rangeEl.textContent=range;
   const today=todayStr();
   const canCancelWeek=!filterStudent && plannedWeekCourses(weekStart).length>0;
-  let html='<div class="schedule-panel"><div class="schedule-heading"><h2>周课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div>'+schedulePrivacyButton()+'<button id="addRepeat" class="schedule-repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5"/><path d="M4 12V7l5 5"/></svg>重复排课</button></div></div><div class="weekgrid">';
+  let html='<div class="schedule-panel"><div class="schedule-heading"><h2>周课表</h2><div class="schedule-head-actions"><div class="schedule-legend"><span><i class="legend-dot"></i>待上</span><span><i class="legend-dot done"></i>已上</span><span><i class="legend-dot absent"></i>请假</span></div>'+schedulePrivacyButton()+'<button id="addRepeat" class="schedule-repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2 5"/><path d="M4 12V7l5 5"/></svg>重复排课</button></div></div><div class="weekgrid" tabindex="0" role="region" aria-label="一周课程">';
   for(let i=0;i<7;i++){
     const day=addDays(mon,i);
     const ds=ymd(day);
@@ -1581,7 +1581,7 @@ function renderWeek(){
     const dhAdd = '<button class="dhead-add" data-addday="'+ds+'" title="新增课程">+</button>';
     const dhCopy = list.length ? '<button class="dhead-copy" data-copyday="'+ds+'" title="只复制学员、乐器和上课时间到下周">复制排课</button>' : '';
     const dhCancel=canCancelWeek?'<button type="button" class="dhead-cancel-week" data-cancel-week="'+ds+'" title="仅取消这周未隐藏的待上课程">一键取消本周课程</button>':'';
-    html+='<div class="daycol'+(isToday?' today':'')+'" data-date="'+ds+'"><div class="dh">'+dhAdd+'<div class="dh-date"><b>'+day.getDate()+'</b>周'+WEEKDAYS[i]+'</div>'+(dhCopy?'<div class="dhead-actions">'+dhCopy+dhCancel+'</div>':'')+'</div>';
+    html+='<div class="daycol'+(isToday?' today':'')+'" data-date="'+ds+'"><div class="dh">'+dhAdd+'<div class="dh-date"><b>'+day.getDate()+'</b><span>周'+WEEKDAYS[i]+'</span></div>'+(dhCopy?'<div class="dhead-actions">'+dhCopy+dhCancel+'</div>':'')+'</div>';
     if(!list.length){ html+='<div class="none">暂无课程</div>'; }
     list.forEach(c=>{ html+=courseCardHTML(c); });
     html+='</div>';
@@ -2119,25 +2119,20 @@ function openLessonShare(id,fromCourse=false){
 
 /* ===== stats view ===== */
 function monthMap(ym){
-  const map={};
-  const init=()=>({count:0,min:0,absent:0});
-  /* 分组键用 courseKey(c)：常规课=学员 id，体验课='T|姓名'（独立成项，不并入同名学员） */
-  courses.filter(c=>!isNonCountingCourse(c)&&c.status==='done'&&c.date.indexOf(ym)===0).forEach(c=>{
+  const map=Object.create(null);
+  for(const c of courses){
+    if(c.status!=='done'||courseKind(c)!=='regular'||String(c.date||'').slice(0,7)!==ym) continue;
     const k=courseKey(c);
-    const e=map[k]||(map[k]=init());
-    e.count++; e.min+=dur(c);
-  });
-  // 补上只有请假记录的学员
-  courses.filter(c=>!isNonCountingCourse(c)&&c.status==='absent'&&c.date.indexOf(ym)===0).forEach(c=>{
-    const k=courseKey(c);
-    if(!map[k]) map[k]=init();
-    map[k].absent++;
-  });
+    const entry=map[k]||(map[k]={count:0,min:0,dates:[]});
+    entry.count++;
+    entry.min+=dur(c);
+    entry.dates.push(c.date);
+  }
   return map;
 }
 function svgBars(map){
   const ids=Object.keys(map).sort((a,b)=>map[b].min-map[a].min);
-  if(!ids.length) return '<p class="empty">本月暂无课程记录。</p>';
+  if(!ids.length) return '<p class="empty">本月暂无已上的正式课。</p>';
   const max=Math.max(...ids.map(id=>map[id].min),1);
   return '<div class="duration-bars" role="list" aria-label="学员已上课程时长">'+ids.map(id=>
     '<div class="duration-row" role="listitem"><div class="duration-label"><span>'+esc(keyWho(id))+'</span><b>'+fmtMin(map[id].min)+'</b></div>'
@@ -2149,11 +2144,9 @@ function renderStats(){
   const ym=currentMonth;
   const map=monthMap(ym);
   const ids=Object.keys(map);
-  let totalCount=0,totalMin=0,totalAbsent=0;
-  ids.forEach(id=>{ totalCount+=map[id].count; totalMin+=map[id].min; totalAbsent+=(map[id].absent||0); });
+  let totalCount=0,totalMin=0;
+  ids.forEach(id=>{ totalCount+=map[id].count; totalMin+=map[id].min; });
   const studentCount=ids.length;
-  /* totalAbsent 仍按底层口径算出（monthMap 的 absent 统计逻辑保留），
-     但按需求不再作为 KPI 展示——上课状态仅在课表页展示 */
   let html='<div class="weeknav report-controls"><label class="range" for="monthPick">月份</label>'
     +'<input type="month" id="monthPick" value="'+esc(ym)+'" style="max-width:180px">'
     +'<span class="spacer" style="margin-left:auto"></span>'
@@ -2161,18 +2154,17 @@ function renderStats(){
   html+='<div class="kpis">'
     +'<div class="kpi"><span>已上课程</span><b>'+totalCount+'<small>节</small></b></div>'
     +'<div class="kpi"><span>授课总时长</span><b>'+Number((totalMin/60).toFixed(1))+'<small>小时</small></b></div>'
-    +'<div class="kpi"><span title="含仅有请假记录的学员；体验课独立计入">课程学员</span><b>'+studentCount+'<small>位</small></b></div></div>';
+    +'<div class="kpi"><span title="仅统计本月上过正式课的学员">课程学员</span><b>'+studentCount+'<small>位</small></b></div></div>';
   html+='<div class="stats-panels"><section class="panel duration-panel"><h2>学员时长分布</h2>'+svgBars(map)+'</section>';
   html+='<section class="panel report-panel"><h2>课程明细</h2>';
-  if(!ids.length) html+='<p class="empty">本月暂无课程记录。</p>';
+  if(!ids.length) html+='<p class="empty">本月暂无已上的正式课。</p>';
   else{
     html+='<div class="report-table-wrap" tabindex="0" role="region" aria-label="月度课程明细，可横向滚动"><table><thead><tr><th>学员</th><th class="num">节数</th><th class="num">总时长</th><th class="num">占比</th></tr></thead><tbody>';
     ids.sort((a,b)=>map[b].min-map[a].min).forEach(id=>{
       const pct=totalMin? Math.round(map[id].min/totalMin*100):0;
       /* 收集该学员本月已上课日期，格式化为"X月X号"，每个日期独立 <span> 以支持横向流式排列 */
-      const doneDates = courses.filter(c=>!isNonCountingCourse(c)&&courseKey(c)===id&&c.status==='done'&&c.date.indexOf(ym)===0)
-                               .sort((a,b)=>a.date.localeCompare(b.date))
-                               .map(c=>{ const d=parseYMD(c.date); return (d.getMonth()+1)+'月'+d.getDate()+'号'; });
+      const doneDates = map[id].dates.slice().sort()
+                               .map(date=>{ const d=parseYMD(date); return (d.getMonth()+1)+'月'+d.getDate()+'号'; });
       const tipHtml = doneDates.length
         ? '<details class="stat-dates"><summary aria-label="查看'+esc(keyWho(id))+'的上课日期">'+map[id].count+'<span class="dates-chevron">⌄</span></summary><div class="stat-dates-list">'+doneDates.map(d=>'<span>'+esc(d)+'</span>').join('')+'</div></details>'
         : map[id].count;
@@ -2246,9 +2238,7 @@ function calcSalary(hours){
 }
 
 function countMonthDoneToToday(){
-  // 与月度统计页 renderStats/monthMap 保持完全一致的筛选逻辑：
-  // 只算 status==='done' 且日期以当前月份开头（如 "2026-08"）
-  // 例外：体验课不计入工资课时（见 isTrialCourse），但不影响课表/月度统计展示
+  // 工资课时独立计算，只统计本月至今已完成且符合工资口径的课程。
   const ym=todayStr().slice(0,7);          // YYYY-MM
   const today=todayStr();
   return courses.filter(c=>{
@@ -2445,7 +2435,7 @@ function renderSalary(options={}){
   const auto=countDoneInMonth(ym);
   const currentYm=today.slice(0,7);
   const isCurrent=(ym===currentYm);
-  /* 与统计页对齐：该月总已完成数（含未来日期的，用于对照） */
+  /* 工资页的原有全月对照数字（包括未来日期）。 */
   const monthTotalDone=courses.filter(c=>!isNonCountingCourse(c)&&c.status==='done'&&c.date.indexOf(ym)===0).length;
   /* 统计范围截止日：历史月到月底，当前月到今天 */
   const [y,m]=ym.split('-').map(Number);
@@ -2467,7 +2457,7 @@ function renderSalary(options={}){
     +'<input type="number" id="salaryInput" min="0" max="999" step="1" value="'+auto+'">'
     +'<label>节</label>'
     +'</div>'
-    +'<div class="salary-note">统计范围：<b>'+ym+'-01 ~ '+endDay+'</b>｜仅计「已完成」课时｜结果 <b>'+auto+'</b> 节（该月已完成总计 '+monthTotalDone+' 节，与统计页一致）</div></div>';
+    +'<div class="salary-note">统计范围：<b>'+ym+'-01 ~ '+endDay+'</b>｜仅计「已完成」课时｜结果 <b>'+auto+'</b> 节（该月已完成总计 '+monthTotalDone+' 节）</div></div>';
   /* 结果卡片 */
   html+='<div class="salary-card salary-result" id="salaryResultBox"></div>';
   html+=studentFeeSummary(ym);
@@ -3193,7 +3183,7 @@ function exportJson(){
   download('吉他教学工作台备份.json', JSON.stringify(data,null,2), 'application/json');
 }
 function exportCsv(ym,map,totalCount,totalMin){
-  /* monthMap 仍含 absent 口径，但按需求「上课状态仅课表页展示」，CSV 导出不列入请假列 */
+  // 与月度统计共用已上正式课汇总。
   let rows=[['月份',ym],['总课时(节)',totalCount],['总时长',fmtMin(totalMin)],[]];
   rows.push(['学员','节数','总时长(分钟)','总时长','占比']);
   Object.keys(map).sort((a,b)=>map[b].min-map[a].min).forEach(id=>{
@@ -3964,7 +3954,7 @@ init();
 /* 注册 Service Worker：支持「添加到主屏幕 / 安装为应用」与离线访问。
    仅在 https（或 localhost）下生效；file:// 打开会静默失败，不影响本地功能。
    版本哨兵：APP_VERSION 变更时强制清除旧缓存并重载，确保 UI 更新即时生效。 */
-const APP_VERSION = '20261212-schedule-privacy-v2';
+const APP_VERSION = '20261214-responsive-regular-stats-v1';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     /* 清理旧版本缓存，但绝不在用户输入期间强制重载页面。 */

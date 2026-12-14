@@ -1481,3 +1481,45 @@ body:not(.sw-drawer-open) .balance-detail{box-shadow:none;}
   .schedule-heading{flex-wrap:wrap;}
   .schedule-head-actions{flex-wrap:wrap;justify-content:flex-end;margin-left:auto;gap:6px;}
 }
+
+/* Keep the calendar usable when the desktop window is resized. */
+.sidebar .brand{gap:8px;padding-inline:12px;}
+.sidebar .brand span{white-space:nowrap;letter-spacing:0;}
+#view-week .schedule-heading{flex-wrap:wrap;gap:8px 14px;}
+#view-week .schedule-head-actions{flex-wrap:wrap;gap:8px;margin-left:auto;}
+#view-week .weekgrid{
+  display:grid;grid-template-columns:repeat(7,minmax(106px,1fr));
+  overflow-x:auto;scroll-snap-type:x proximity;
+}
+#view-week .daycol{min-width:0;scroll-snap-align:start;}
+#view-week .daycol .dh{
+  grid-template-rows:24px 34px;
+  gap:2px 4px;
+  padding:8px 7px 5px;
+  margin-bottom:4px;
+}
+#view-week .daycol .dh-date{
+  grid-row:1;grid-column:1;min-width:0;white-space:nowrap;gap:4px;text-align:left;
+}
+#view-week .dhead-actions{display:grid;justify-items:start;align-content:center;gap:0;}
+#view-week .dhead-actions .dhead-copy{grid-row:1;}
+#view-week .dhead-actions .dhead-cancel-week{grid-row:2;}
+#view-week .dhead-actions .dhead-copy,#view-week .dhead-actions .dhead-cancel-week{
+  min-height:17px;padding-block:1px;white-space:nowrap;
+}
+#view-week .ccard{margin-inline:5px;padding-inline:6px;}
+#view-week .ccard .ct{font-variant-numeric:tabular-nums;}
+#view-week .weekgrid:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
+@media(max-width:1419px) and (min-width:861px){
+  .workspace-layout{grid-template-columns:minmax(0,1fr) minmax(220px,28%);}
+  .workspace-layout #todayBar{grid-column:1;grid-row:1;}
+  .workspace-layout main{grid-column:1/-1;grid-row:2;}
+  .workspace-layout #pendingBar{grid-column:2;grid-row:1;max-height:360px;overflow:auto;padding:1px 2px 4px;}
+  .today-focus .tf-subs{gap:clamp(12px,3vw,32px);}
+}
+@media(max-width:860px){
+  #view-week .weekgrid{grid-template-columns:repeat(7,minmax(120px,1fr));}
+}
+@media(max-width:520px){
+  #view-week .schedule-head-actions{margin-left:0;justify-content:flex-start;}
+}

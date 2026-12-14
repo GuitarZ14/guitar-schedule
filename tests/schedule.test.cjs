@@ -126,21 +126,19 @@ test('today overview keeps stats while pending action list moves to its own righ
   assert.match(run('courseCardHTML(courses[1])'), /tabindex="0"/);
 });
 
-test('monthly report preserves completed, absent and trial course grouping', () => {
+test('monthly report includes only completed regular lessons', () => {
   const { run } = workspace();
   run(`courses.push({id:'trial',isTrial:true,trialName:'甲',date:'2026-10-24',start:'14:00',end:'14:30',status:'done'});`);
   const map = JSON.parse(run("JSON.stringify(monthMap('2026-10'))"));
-  assert.deepEqual(map.a, { count: 1, min: 60, absent: 0 });
-  assert.deepEqual(map.b, { count: 0, min: 0, absent: 1 });
-  assert.deepEqual(map['T|甲'], { count: 1, min: 30, absent: 0 });
+  assert.deepEqual(map, { a: { count: 1, min: 60, dates: ['2026-10-19'] } });
   assert.equal(Object.keys(JSON.parse(run("JSON.stringify(monthMap('2026-11'))"))).length, 0);
 });
 
-test('duration chart shows zero time accurately and escapes student names', () => {
+test('duration chart excludes absent-only students and escapes student names', () => {
   const { run } = workspace();
   run(`students[0].name='<b>甲</b>'`);
   const chart = run("svgBars(monthMap('2026-10'))");
-  assert.match(chart, /width:0%/);
+  assert.doesNotMatch(chart, /乙|width:0%/);
   assert.match(chart, /width:100%/);
   assert.match(chart, /&lt;b&gt;甲&lt;\/b&gt;/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
