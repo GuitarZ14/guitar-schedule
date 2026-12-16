@@ -19,6 +19,17 @@
     return JSON.stringify({fields:ids.map(id=>byId(id)?.value||''),type:courseFormType,status:getRadio('fStatus')});
   };
   function hasUnsavedCourseChanges(){return openedSignature!==signature();}
+  function refreshRemaining(){
+    const value=byId('cwOverviewRemaining');
+    if(!value)return;
+    const selected=byId('fStudent')?.value;
+    const student=selected?students.find(s=>s.id===selected):null;
+    // 只读已保存的学员课包；不把当前表单里的课程状态提前计入余额。
+    const balance=student&&courseFormType!=='trial'?window.TeachingBalanceView?.balance(student):null;
+    const display=courseFormType==='trial'?'不适用':!student?'—':
+      Number.isFinite(balance?.remaining)?balance.remaining+' 节':balance?.remainingText||'待同步';
+    if(value.textContent!==display)value.textContent=display;
+  }
   function refreshOverview(){
     const kind=typeof courseFormType==='string'?courseFormType:'regular';
     const rawDate=byId('fDate')?.value||'',start=byId('fStart')?.value||'',end=byId('fEnd')?.value||'';
@@ -44,6 +55,7 @@
     for(const [id,display] of Object.entries(values)){
       const el=byId(id);if(el)el.textContent=display;
     }
+    refreshRemaining();
     const switcher=byId('cwStatusDetail');
     if(switcher)switcher.dataset.status=status;
     const display=byId('courseDurDisplay');
@@ -239,6 +251,7 @@
       modal.addEventListener('input',update);
       modal.addEventListener('change',update);
       byId('fCourseType')?.addEventListener('click',refreshOverview);
+      window.addEventListener('teaching-sync-state',()=>{if(!modal.hidden)refreshRemaining();});
     }
   }
   window.TeachingCourseWorkspace={init,open,close,show,hasUnsavedCourseChanges};
